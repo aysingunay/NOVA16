@@ -1,0 +1,282 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NOVA16 | Virtual Analog Synthesizer</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#09090b;color:#eee;font-family:Arial,sans-serif}
+main{max-width:1000px;margin:auto;padding:18px}
+header{border-bottom:2px solid #e52b38;padding:20px 0}
+h1{font-size:42px;letter-spacing:8px;margin:0}
+small{color:#888;letter-spacing:2px}
+.panel{background:#18181c;border:1px solid #333;border-radius:10px;padding:16px;margin-top:14px}
+h2{font-size:12px;letter-spacing:3px;color:#ef4753}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:18px}
+label{display:block;font-size:11px;letter-spacing:1px;color:#aaa}
+input[type=range]{width:100%;accent-color:#e52b38}
+button,select{background:#242429;color:white;border:1px solid #444;padding:12px;border-radius:5px;font-size:14px}
+button{touch-action:none}
+#power{background:#bd202c;width:100%;margin-top:16px}
+#keyboard{display:flex;height:150px;gap:2px;position:relative}
+.key{flex:1;background:#e8e8e8;color:#222;border-radius:0 0 5px 5px;padding:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px}
+.key.active{background:#e52b38;color:white}
+.black{position:absolute;top:0;height:60%;width:8%;background:#111;color:white;z-index:2}
+canvas{width:100%;height:85px;background:#080809;border-radius:6px}
+footer{text-align:center;color:#777;font-size:11px;padding:24px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>NOVA16</h1>
+<small>VIRTUAL ANALOG SYNTHESIZER / v0.1 ALPHA</small>
+</header>
+
+<button id="power">ENABLE AUDIO</button>
+
+<section class="panel">
+<canvas id="scope" width="800" height="160"></canvas>
+</section>
+
+<section class="panel">
+<h2>PRESET BANK</h2>
+<select id="preset">
+<option value="lead">01 — Uplifting Trance Lead</option>
+<option value="pad">02 — Atmospheric Pad</option>
+<option value="bass">03 — Driving Trance Bass</option>
+</select>
+</section>
+
+<section class="panel">
+<h2>OSCILLATOR ENGINE</h2>
+<div class="controls">
+<label>WAVEFORM
+<select id="wave">
+<option value="sawtooth">Supersaw</option>
+<option value="square">Square</option>
+<option value="triangle">Triangle</option>
+<option value="sine">Sine</option>
+</select></label>
+<label>UNISON
+<input id="unison" type="range" min="1" max="16" value="7"></label>
+<label>DETUNE
+<input id="detune" type="range" min="0" max="60" value="24"></label>
+</div>
+</section>
+
+<section class="panel">
+<h2>FILTER</h2>
+<div class="controls">
+<label>CUTOFF
+<input id="cutoff" type="range" min="100" max="16000" value="8000"></label>
+<label>RESONANCE
+<input id="resonance" type="range" min="0" max="15" step="0.1" value="1"></label>
+</div>
+</section>
+
+<section class="panel">
+<h2>AMPLITUDE ENVELOPE</h2>
+<div class="controls">
+<label>ATTACK
+<input id="attack" type="range" min="0.005" max="2" step="0.005" value="0.02"></label>
+<label>DECAY
+<input id="decay" type="range" min="0.01" max="2" step="0.01" value="0.3"></label>
+<label>SUSTAIN
+<input id="sustain" type="range" min="0" max="1" step="0.01" value="0.75"></label>
+<label>RELEASE
+<input id="release" type="range" min="0.02" max="3" step="0.01" value="0.4"></label>
+</div>
+</section>
+
+<section class="panel">
+<h2>MASTER OUTPUT</h2>
+<div class="controls">
+<label>STEREO DELAY
+<input id="delay" type="range" min="0" max="0.5" step="0.01" value="0.18"></label>
+<label>VOLUME
+<input id="volume" type="range" min="0" max="0.7" step="0.01" value="0.25"></label>
+</div>
+</section>
+
+<section class="panel">
+<h2>PERFORMANCE KEYBOARD</h2>
+<div id="keyboard"></div>
+</section>
+
+<footer>NOVA16 • OPEN SOURCE AUDIO PROJECT<br>
+Created by Aysin Gunay • California, USA</footer>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const val=id=>Number($(id).value);
+let ctx,master,analyser,delay,wet,feedback;
+const voices=new Map();
+
+async function init(){
+ if(!ctx){
+ ctx=new (window.AudioContext||window.webkitAudioContext)();
+ master=ctx.createGain();
+ master.gain.value=val('volume');
+ analyser=ctx.createAnalyser();
+ analyser.fftSize=1024;
+ const compressor=ctx.createDynamicsCompressor();
+ delay=ctx.createDelay(1);
+ delay.delayTime.value=0.32;
+ wet=ctx.createGain();
+ wet.gain.value=val('delay');
+ feedback=ctx.createGain();
+ feedback.gain.value=0.3;
+ master.connect(compressor);
+ master.connect(delay);
+ delay.connect(feedback);
+ feedback.connect(delay);
+ delay.connect(wet);
+ wet.connect(compressor);
+ compressor.connect(analyser);
+ analyser.connect(ctx.destination);
+ draw();
+ }
+ await ctx.resume();
+ $('power').textContent='AUDIO ENGINE ONLINE';
+}
+
+$('power').onclick=init;
+
+function noteOn(note){
+ if(!ctx||ctx.state!=='running'||voices.has(note)||voices.size>=8)return;
+ const now=ctx.currentTime;
+ const env=ctx.createGain();
+ const filter=ctx.createBiquadFilter();
+ filter.type='lowpass';
+ filter.frequency.value=val('cutoff');
+ filter.Q.value=val('resonance');
+ filter.connect(env);
+ env.connect(master);
+ const attack=val('attack');
+ const decay=val('decay');
+ env.gain.setValueAtTime(0,now);
+ env.gain.linearRampToValueAtTime(0.45,now+attack);
+ env.gain.linearRampToValueAtTime(
+ 0.45*val('sustain'),now+attack+decay);
+ const count=val('unison');
+ const oscillators=[];
+ for(let i=0;i<count;i++){
+ const osc=ctx.createOscillator();
+ const gain=ctx.createGain();
+ const pan=ctx.createStereoPanner();
+ const spread=count===1?0:(i/(count-1))*2-1;
+ osc.type=$('wave').value;
+ osc.frequency.value=440*Math.pow(2,(note-69)/12);
+ osc.detune.value=spread*val('detune');
+ gain.gain.value=1/count;
+ pan.pan.value=spread*0.8;
+ osc.connect(gain);
+ gain.connect(pan);
+ pan.connect(filter);
+ osc.start();
+ oscillators.push(osc);
+ }
+ voices.set(note,{oscillators,env,filter});
+}
+
+function noteOff(note){
+ const voice=voices.get(note);
+ if(!voice)return;
+ const now=ctx.currentTime;
+ const release=val('release');
+ if(voice.env.gain.cancelAndHoldAtTime){
+ voice.env.gain.cancelAndHoldAtTime(now);
+ }else{
+ voice.env.gain.cancelScheduledValues(now);
+ voice.env.gain.setValueAtTime(voice.env.gain.value,now);
+ }
+ voice.env.gain.linearRampToValueAtTime(0,now+release);
+ voice.oscillators.forEach(o=>o.stop(now+release+0.05));
+ voice.oscillators[0].onended=()=>{
+ voice.filter.disconnect();
+ voice.env.disconnect();
+ };
+ voices.delete(note);
+}
+
+$('volume').oninput=()=>{
+ if(master)master.gain.setTargetAtTime(val('volume'),ctx.currentTime,0.02);
+};
+$('delay').oninput=()=>{
+ if(wet)wet.gain.value=val('delay');
+};
+$('cutoff').oninput=()=>{
+ voices.forEach(v=>v.filter.frequency.setTargetAtTime(val('cutoff'),ctx.currentTime,0.02));
+};
+$('resonance').oninput=()=>{
+ voices.forEach(v=>v.filter.Q.value=val('resonance'));
+};
+
+const presets={
+ lead:{wave:'sawtooth',unison:7,detune:24,cutoff:8000,resonance:1,attack:0.02,decay:0.3,sustain:0.75,release:0.4,delay:0.18},
+ pad:{wave:'sawtooth',unison:9,detune:35,cutoff:3500,resonance:0.5,attack:1.2,decay:0.8,sustain:0.8,release:2.5,delay:0.3},
+ bass:{wave:'sawtooth',unison:2,detune:5,cutoff:700,resonance:2,attack:0.005,decay:0.15,sustain:0.4,release:0.08,delay:0}
+};
+$('preset').onchange=()=>{
+ Object.entries(presets[$('preset').value]).forEach(([k,v])=>{
+ $(k).value=v;
+ $(k).dispatchEvent(new Event('input'));
+ });
+};
+
+const white=[0,2,4,5,7,9,11,12];
+const names=['C','D','E','F','G','A','B','C'];
+function makeKey(note,name,black,left){
+ const key=document.createElement('button');
+ key.className='key'+(black?' black':'');
+ key.textContent=name;
+ if(black)key.style.left=left+'%';
+ key.onpointerdown=e=>{
+ e.preventDefault();
+ key.setPointerCapture(e.pointerId);
+ key.classList.add('active');
+ noteOn(note);
+ };
+ const stop=()=>{
+ key.classList.remove('active');
+ noteOff(note);
+ };
+ key.onpointerup=stop;
+ key.onpointercancel=stop;
+ key.onlostpointercapture=stop;
+ $('keyboard').appendChild(key);
+}
+white.forEach((n,i)=>makeKey(60+n,names[i],false,0));
+[[1,8.5],[3,21],[6,46],[8,58.5],[10,71]].forEach(([n,x])=>makeKey(60+n,'',true,x));
+
+window.addEventListener('blur',()=>{
+ [...voices.keys()].forEach(noteOff);
+ document.querySelectorAll('.key').forEach(k=>k.classList.remove('active'));
+});
+
+function draw(){
+ requestAnimationFrame(draw);
+ const canvas=$('scope');
+ const g=canvas.getContext('2d');
+ const data=new Uint8Array(analyser.fftSize);
+ analyser.getByteTimeDomainData(data);
+ g.fillStyle='#080809';
+ g.fillRect(0,0,canvas.width,canvas.height);
+ g.strokeStyle='#e52b38';
+ g.lineWidth=2;
+ g.beginPath();
+ data.forEach((v,i)=>{
+ const x=i*canvas.width/(data.length-1);
+ const y=v/255*canvas.height;
+ if(i===0)g.moveTo(x,y);
+ else g.lineTo(x,y);
+ });
+ g.stroke();
+}
+</script>
+</body>
+</html>
