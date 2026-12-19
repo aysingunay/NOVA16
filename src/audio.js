@@ -1,3 +1,4 @@
+import { preparePart } from './dsp/modulation.js'
 import { $ } from './controls.js'
 
 export function audio(model,status) {
@@ -5,7 +6,11 @@ export function audio(model,status) {
   const canvas=$('scope'), ctx=canvas.getContext('2d')
   const data=new Uint8Array(2048)
   const power=$('power')
-  const send=message=>processor?.port.postMessage(message)
+  function send(message) {
+    if (!processor) return
+    if (message.type==='update') message.state=preparePart(message.state)
+    processor.port.postMessage(message)
+  }
   function draw() {
     const {width,height}=canvas
     ctx.clearRect(0,0,width,height)
@@ -50,7 +55,7 @@ export function audio(model,status) {
           await context.audioWorklet.addModule(new URL('./worklet.js',import.meta.url))
           processor=new AudioWorkletNode(context,'nova16',{
             numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[2],
-            processorOptions:{parts:model.parts}
+            processorOptions:{parts:model.parts.map(preparePart)}
           })
           analyser=context.createAnalyser()
           analyser.fftSize=data.length

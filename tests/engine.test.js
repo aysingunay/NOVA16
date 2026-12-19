@@ -88,7 +88,7 @@ test('all 64 slots compile and the eighth LFO, eighth envelope and last macro re
   for (let i=1;i<=64;i++) Object.assign(options,{['source'+i]:sources[i%(sources.length-1)+1],
     ['dest'+i]:targets[i%(targets.length-1)+1],['amount'+i]:15})
   assert.equal(compile({...part(0).params,...options}).routes.length,64)
-  render(instrument(options))
+  tone(options)
   for (const source64 of ['LFO 8','Envelope 8','Macro 16']) {
     const out=tone({lfodepth8:100,lfowave8:'square',macro16:100,sustain8:1,source64,dest64:'Pitch',amount64:100})
     assert.ok(magnitude(out.slice(2400),880)>.035,source64)
@@ -190,4 +190,63 @@ test('legacy patch migration, round trips, and malformed data isolation',()=>{
   assert.deepEqual(deserialize(serialize(states,1,false),session(),1),states)
   for (const invalid of ['{}','null','{"parts":[]}','{"params":{"unknown":1}}'])
     assert.throws(()=>deserialize(invalid,states,0))
+})
+
+test('a held silent part wakes on a live edit after the effect tail timeout',()=>{
+  const engine=instrument({level1:0})
+  engine.note(0,60,1)
+  assert.equal(rms(render(engine,rate)),0)
+  engine.update(0,part(0,4))
+  assert.ok(rms(render(engine))>.01)
+})
+
+test('fast filter modulation and nonlinear processing remain bounded under load',()=>{
+  const params={drive:100,bass:12,treble:12,noise:80,makeup:12,ring:75,level2:100,
+    level3:100,level4:100,sub1:100,sub2:100,unison1:32,lfodepth8:100,lforate8:30,
+    lfowave8:'square',source64:'LFO 8',dest64:'Cutoff',amount64:100,
+    delaymix:100,feedback:85,delaytime:.01,delaymod:100,chorusmix:100,reverbmix:100,size:100}
+  for (let i=1;i<=4;i++) Object.assign(params,{['ftype'+i]:'lowpass',['res'+i]:100,['drive'+i]:25})
+  const engine=instrument(params)
+  for (const key of [0,30,55,100,127]) engine.note(0,key,1)
+  const l=render(engine,rate)
+  assert.ok(rms(l)>.0001)
+  for (const v of engine.voices.filter(v=>v.active)) for (const filter of v.filters)
+    assert.ok(Number.isFinite(filter.l2) && Math.abs(filter.l2)<1e4)
+})
+
+test('arp handles every pattern and cancels queued steps after panic',()=>{
+  for (const [arpmode,first] of [['Up',60],['Down',67],['As Played',64],['Random',60]]) {
+    const engine=instrument({arpmode,arpoct:1})
+    for (const note of [64,67,60]) engine.note(0,note,1)
+    render(engine,1)
+    assert.equal(engine.voices.find(v=>v.active).note,first)
+    engine.panic()
+    assert.equal(rms(render(engine,rate)),0)
+  }
+})
+
+test('delay timing and stereo cross-feedback match the selected period',()=>{
+  const fx=new Effects(rate)
+  const l=new Float32Array(1200),r=l.slice()
+  l[0]=.2
+  fx.process(l,r,l.length,{...part(0,4).params,delaymix:100,feedback:50,delaytime:.01,delaywidth:100})
+  assert.equal(l[479],0)
+  assert.ok(l[480]>.05)
+  assert.equal(r[959],0)
+  assert.ok(r[960]>.015)
+})
+
+test('saturation, EQ and compression each process the input',()=>{
+  const dry=tone({})
+  for (const params of [{drive:50},{bass:6},{treble:-9},{threshold:-38,compression:6}]) {
+    const output=tone(params)
+    assert.ok(rms(dry.map((x,i)=>x-output[i]))>.001)
+  }
+})
+
+test('legacy inactive filters are bypassed on import',()=>{
+  const original={version:'0.3',params:{ftype1:'highpass',ftype2:'lowpass',ftype3:'lowpass',ftype4:'lowpass'}}
+  const [patch]=deserialize(JSON.stringify(original),session(),0)
+  assert.equal(patch.params.ftype1,'highpass')
+  for (let i=2;i<=4;i++) assert.equal(patch.params['ftype'+i],'Bypass')
 })

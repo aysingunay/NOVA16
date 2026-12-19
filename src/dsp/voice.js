@@ -59,6 +59,8 @@ export class Voice {
     this.serial = serial
     this.active = true
     this.mod.start(note,velocity,serial)
+    this.lastL=this.lastR=0
+    this.bend=part.controls.bend
     this.amp = 0
     this.pitch = part.patch.p.glide ? part.lastNote ?? note : note
     part.lastNote = note
@@ -73,7 +75,8 @@ export class Voice {
     const dt = n/rate
     const a = mod.advance(patch,controls,dt)
     this.pitch += (this.note-this.pitch)*(p.glide ? 1-Math.exp(-dt/(p.glide*.004)) : 1)
-    const pitch = this.pitch+p.transpose+part.shift+controls.bend*2+a[1]*12
+    this.bend += (controls.bend-this.bend)*(1-Math.exp(-dt/.005))
+    const pitch = this.pitch+p.transpose+part.shift+this.bend*2+a[1]*12
     const base = (440/rate)*2**((pitch-69)/12)
     l.fill(0)
     r.fill(0)
@@ -85,13 +88,13 @@ export class Voice {
       if (i===1 && p.ring) {
         this.ringL.fill(0)
         this.ringR.fill(0)
-        this.oscillators[i].add(osc,frequency,level,a,this.ringL,this.ringR,n)
+        this.oscillators[i].add(osc,frequency,level,a,this.ringL,this.ringR,n,rate)
         for (let j=0;j<n;j++) {
           const mix = p.ring/100
           l[j]=(1-mix)*(l[j]+this.ringL[j])+mix*l[j]*this.ringL[j]
           r[j]=(1-mix)*(r[j]+this.ringR[j])+mix*r[j]*this.ringR[j]
         }
-      } else this.oscillators[i].add(osc,frequency,level,a,l,r,n)
+      } else this.oscillators[i].add(osc,frequency,level,a,l,r,n,rate)
     }
     if (p.noise) for (let i=0;i<n;i++) {
       const sample = mod.random()*p.noise*.005
@@ -113,10 +116,12 @@ export class Voice {
       this.amp += delta
       const mid = (l[i]+r[i])*.5
       const side = (l[i]-r[i])*p.width*.005
-      part.left[i] += (mid+side)*this.amp*panL
-      part.right[i] += (mid-side)*this.amp*panR
+      this.lastL=(mid+side)*this.amp*panL
+      this.lastR=(mid-side)*this.amp*panR
+      part.left[i] += this.lastL
+      part.right[i] += this.lastR
     }
     this.amp = target
-    if (mod.released>=p.release1) this.active = false
+    if (mod.released>=patch.env[0].release) this.active = false
   }
 }

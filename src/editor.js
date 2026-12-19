@@ -17,6 +17,10 @@ export function editor(model) {
     })
   }
   function change(id,value) {
+    if (value==='Hypersaw') {
+      const unison='unison'+id.slice(-1)
+      if (values()[unison]<3) values()[unison]=7
+    }
     values()[id]=value
     model.update(model.index)
     if (page==='Synth') drawWaves()
@@ -33,7 +37,9 @@ export function editor(model) {
   function dials(panel,ids,index='') {
     for (const name of ids.split(' ')) {
       const id=name+index
-      panel.body.append(knob(schema[id],values()[id],value=>change(id,value),panel.title))
+      const config=name==='unison' && values()['mode'+index]==='Hypersaw'
+        ? {...schema[id],min:3,value:7} : schema[id]
+      panel.body.append(knob(config,values()[id],value=>change(id,value),panel.title))
     }
   }
   function section(title,ids,index='',selector='') {

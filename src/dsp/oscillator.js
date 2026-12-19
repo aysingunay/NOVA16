@@ -64,7 +64,7 @@ export function configureOscillator(p, i) {
   const mode = sub ? 'Virtual Analog' : p['mode'+i]
   const wave = sub ? p['subwave'+(i-4)] : p['wave'+i]
   const hyper = mode === 'Hypersaw'
-  const count = sub ? 1 : p['unison'+i]
+  const count = sub ? 1 : Math.max(hyper ? 3 : 1,p['unison'+i])
   const level = (sub ? p['sub'+(i-4)] : p['level'+i]) / 100
   const semitones = sub ? p['subpitch'+(i-4)] : p['pitch'+i] + p['fine'+i]/100
   const lanes = []
@@ -77,7 +77,7 @@ export function configureOscillator(p, i) {
     const center = Math.abs(2*j-(count-1)) <= 1
     const gain = hyper && !center ? p['blend'+i]/100 : 1
     energy += gain*gain
-    lanes.push({tune, left:gain*Math.sqrt(1-pan), right:gain*Math.sqrt(1+pan)})
+    lanes.push({tune, drift: hyper ? .00085*Math.abs(position) : 0, left:gain*Math.sqrt(1-pan), right:gain*Math.sqrt(1+pan)})
   }
   return {
     type:types[mode === 'Virtual Analog' ? wave : mode],
@@ -102,12 +102,14 @@ export class Oscillator {
   phase = new Float64Array(32)
   mod = new Float64Array(32)
   reset(seed) {
+    this.age=seed*10
     for (let j=0;j<32;j++) {
       this.phase[j] = j ? (seed + j*.61803398875)%1 : 0
       this.mod[j] = 0
     }
   }
-  add(osc, base, level, mods, left, right, n) {
+  add(osc, base, level, mods, left, right, n, rate) {
+    this.age+=n/rate
     const gain = level*osc.norm
     const width = clamp(osc.width + mods[8]*.45,.05,.95)
     const pos = osc.morph ? clamp(osc.position + mods[6])*3 : 1
@@ -115,7 +117,8 @@ export class Oscillator {
     const mix = pos-frame
     for (let j=0; j<osc.lanes.length; j++) {
       const lane = osc.lanes[j]
-      const dt = base*lane.tune
+      let dt = base*lane.tune
+      if (lane.drift) dt*=1+lane.drift*Math.sin(this.age*(1.2+j*.13)+j*3.7)
       if (dt >= .49) continue
       const trim = gain * clamp((.49-dt)*20)
       const l = trim*lane.left, r = trim*lane.right

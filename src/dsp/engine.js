@@ -19,12 +19,15 @@ class Part {
   sustained = new Set()
   controls = neutral()
   running = false
+  tailL = 0
+  tailR = 0
+  sounding = false
   gainL = 0
   gainR = 0
 
   constructor(state,rate) {
     this.fx=new Effects(rate)
-    this.patch=compile(state.params)
+    this.patch=state.patch ?? compile(state.params)
     this.mix(state)
   }
   mix(state) {
@@ -42,12 +45,24 @@ class Part {
     this.controls=neutral()
     this.arp.reset()
     this.lastNote=null
+    this.tailL=this.tailR=0
     this.running=false
     this.fx.reset()
   }
   sum(l,r,offset,n,rate) {
     const p=this.patch.p
-    this.running=this.fx.process(this.left,this.right,n,p)
+    // Smooth the last pre-effects sample from a stolen voice into silence.
+    if (this.tailL || this.tailR) {
+      const decay=Math.exp(-1/(rate*.0006))
+      for (let i=0;i<n;i++) {
+        this.left[i]+=this.tailL
+        this.right[i]+=this.tailR
+        this.tailL*=decay
+        this.tailR*=decay
+      }
+      if (Math.abs(this.tailL)+Math.abs(this.tailR)<1e-7) this.tailL=this.tailR=0
+    }
+    this.running=this.fx.process(this.left,this.right,n,p) || this.sounding
     if (!this.running) this.fx.reset()
     const pan=clamp(this.pan*.01+this.controls.pan,-1,1)
     const level=p.volume*this.gain*.0001*this.controls.volume
@@ -88,8 +103,9 @@ export class Engine {
     const part=this.parts[index]
     if (replace || part.channel!==state.channel || part.mute!==state.mute) this.silence(part)
     part.mix(state)
-    const old=part.patch.p, p=state.params
-    part.patch=compile(p)
+    const old=part.patch.p
+    part.patch=state.patch ?? compile(state.params)
+    const p=part.patch.p
     if (old.arpmode!==p.arpmode) {
       for (const v of this.voices) if (v.active && v.part===part) v.mod.release()
       part.arp.reset()
@@ -123,6 +139,8 @@ export class Engine {
             ((v.mod.released>=0)===(victim.mod.released>=0) && v.serial<victim.serial)) victim=v
       }
       if (used+extra<=LANES && (free || !extra)) return free
+      victim.part.tailL+=victim.lastL
+      victim.part.tailR+=victim.lastR
       victim.active=false
       free=victim
     }
@@ -202,12 +220,16 @@ export class Engine {
         const part=this.parts[i]
         if (part.arp.length) n=Math.min(n,part.arp.tick(this,part))
         if (!part.running) continue
+        part.sounding=false
         part.left.fill(0)
         part.right.fill(0)
       }
       for (let i=0;i<VOICES;i++) {
         const voice=this.voices[i]
-        if (voice.active) voice.render(n,this.rate)
+        if (voice.active) {
+          voice.render(n,this.rate)
+          voice.part.sounding=true
+        }
       }
       for (let i=0;i<this.parts.length;i++) {
         const part=this.parts[i]

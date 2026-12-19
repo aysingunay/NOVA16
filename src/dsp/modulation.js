@@ -5,6 +5,10 @@ const indexed = (p, fields, count) => numbers(count).map(i =>
   Object.fromEntries(fields.split(' ').map(k => [k,p[k+i]])))
 
 // Compile names and sparse routing once per edit, outside the sample loop.
+export function preparePart({params,channel,gain,pan,shift,mute}) {
+  return {patch:compile(params),channel,gain,pan,shift,mute}
+}
+
 export function compile(p) {
   const routes = []
   const enabled = new Set([1,2,9])
@@ -31,7 +35,11 @@ export function compile(p) {
     env[i].exponent = 2 ** (env[i].curve/50)
     lfo[i].active = enabled.has(i+9)
   }
-  return {p, routes, env, lfo, oscillators, lanes,
+  // Only send scalar engine/FX fields alongside the compiled data. IDs
+  // ending in a number are already represented by the arrays above.
+  const params={}
+  for (const key in p) if (!/\d$/.test(key)) params[key]=p[key]
+  return {p:params, routes, env, lfo, oscillators, lanes,
     filters:indexed(p,'ftype cutoff res drive envamt keytrack',4),
     macros:numbers(16).map(i => p['macro'+i]/100)}
 }

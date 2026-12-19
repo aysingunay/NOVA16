@@ -82,12 +82,17 @@ export function serialize(parts, selected, multi) {
   return JSON.stringify({ version:VERSION, ...data }, null, 2)
 }
 
-function readPatch(data, previous) {
+function readPatch(data, previous, legacy=false) {
   if (!data?.params || !Object.keys(data.params).some(id => Object.hasOwn(schema,id)))
     throw new Error('Invalid NOVA16 patch')
   const params = {...defaults}
   for (const id in schema) {
     if (Object.hasOwn(data.params,id)) params[id] = normalize(schema[id], data.params[id])
+  }
+  for (let i=1;i<=4;i++) {
+    if (params['mode'+i]==='Hypersaw') params['unison'+i]=Math.max(3,params['unison'+i])
+    // Original files saved inactive filter controls as enabled lowpasses.
+    if (legacy && i>1) params['ftype'+i]='Bypass'
   }
   const name = typeof data.name === 'string' && data.name.trim() ? data.name.trim().slice(0,64) : 'User Patch'
   return {...previous, name, params}
@@ -107,6 +112,6 @@ export function deserialize(text, current, selected) {
     })
   }
   const copy = current.slice()
-  copy[selected] = readPatch(data, current[selected])
+  copy[selected] = readPatch(data, current[selected], /^0\./.test(data.version))
   return copy
 }
