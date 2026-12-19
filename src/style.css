@@ -471,6 +471,7 @@ dialog input { padding:8px }
   .key b { display:none }
   .key span { font-size:8px }
   .transport { gap:3px; flex-wrap:wrap; padding-block:6px }
+  #panic { flex-grow:0; margin-left:auto; font-size:0; padding:0 8px; gap:0 }
   .transport button,#down,#up { font-size:9px; padding:0 6px; gap:3px; letter-spacing:.1px; flex-grow:1 }
   #hold { margin:0 }
   #octave,#tempo { font-size:10px; min-width:39px }
@@ -480,8 +481,11 @@ dialog input { padding:8px }
 }
 @media(max-width:370px) {
   #panels { grid-template-columns:minmax(0,1fr) }
-  #master { display:none }
-  #power { grid-column:3 }
+  .brand h1 { font-size:19px }
+  .brand small { letter-spacing:.6px }
+  header { gap:4px }
+  header .tools button,#power { min-width:30px; width:33px; font-size:7px }
+  #master { min-width:30px; --dial:26px }
   #tempo { display:none }
 }
 @media(max-height:550px) {
@@ -514,6 +518,6 @@ dialog input { padding:8px }
   .pages h2 { display:none }
 }
 @media(max-height:550px) and (max-width:680px) {
-  .brand,#master { display:none }
+  .brand { display:none }
   #panels { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }

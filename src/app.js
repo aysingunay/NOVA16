@@ -8,7 +8,7 @@ import { routeMidi } from './midi.js'
 const model={parts:session(),index:0,master:.8,update,select:selectPart,panic,syncWheels}
 const current=()=>model.parts[model.index]
 const status=text=>{ $('status').textContent=text }
-const {start,send}=audio(model,status)
+const {start,send,running}=audio(model,status)
 const voices=new Map(), midiNotes=new Set()
 const wheels=model.parts.map(()=>({bend:0,mod:0}))
 let holding=false, octave=0, demoTimer, midiAccess
@@ -90,8 +90,9 @@ $('file').onchange=async e=>{
   if (!file) return
   try {
     if (file.size>2000000) throw new Error()
+    const text=await file.text()
     const previous=model.parts
-    model.parts=deserialize(await file.text(),previous,model.index)
+    model.parts=deserialize(text,previous,model.index)
     model.parts.forEach((p,i)=>{ if (p!==previous[i]) update(i,true) })
     render()
     status('Loaded '+file.name)
@@ -210,7 +211,7 @@ $('up').onclick=()=>{ octave++; buildKeyboard() }
 $('down').onclick=()=>{ octave--; buildKeyboard() }
 document.addEventListener('keydown',e=>{
   if (e.key==='Escape') panic()
-  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input:not([type=range]), textarea, select') || $('saveDialog').open) return
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input:not([type=range]), textarea, select:focus-visible') || $('saveDialog').open) return
   const i=keymap.indexOf(e.key.toLowerCase())
   if (i>=0) press(e.code,60+octave*12+i)
 })
@@ -227,6 +228,7 @@ $('bend').onpointerup=$('bend').onpointercancel=()=>{
 $('mod').oninput=()=>{wheels[model.index].mod=+$('mod').value/100;syncWheels()}
 
 function incoming(message) {
+  if (!running()) return
   routeMidi(model.parts,message.data,event=>{
     const {type,index,key,value}=event
     if (type==='program') return program(index,value)
@@ -270,6 +272,11 @@ $('midi').onclick=async()=>{
     $('midi').setAttribute('aria-pressed',true)
   } catch { status('MIDI access denied') }
 }
+
+// Pointer selection should return keyboard playing focus to the instrument.
+document.addEventListener('change',e=>{
+  if (e.target.matches('select') && !e.target.matches(':focus-visible')) e.target.blur()
+})
 
 const render=editor(model)
 refresh()

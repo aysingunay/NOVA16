@@ -50,7 +50,7 @@
       <button id="demo" data-icon="play" aria-pressed="false">Demo</button>
       <button id="tempo" title="Edit arpeggiator and tempo"></button>
       <output id="status" aria-live="polite">Standby</output>
-      <button id="panic" data-icon="panic">All notes off</button>
+      <button id="panic" title="All notes off" data-icon="panic">All notes off</button>
     </div>
     <div class="keybed">
       <div class="wheels">
@@ -71,6 +71,13 @@
     </form>
   </dialog>
   <noscript>NOVA16 needs JavaScript and Web Audio.</noscript>
+  <script>
+    if (location.protocol === 'file:') {
+      const help = document.createElement('p')
+      help.innerHTML = 'Use HTTPS or a localhost server for the audio engine. You can also open the <a href="./legacy/index.html">standalone Polar instrument</a>.'
+      document.body.replaceChildren(help)
+    }
+  </script>
   <script type="module" src="./src/app.js"></script>
 </body>
 </html>

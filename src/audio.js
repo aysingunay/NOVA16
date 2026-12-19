@@ -45,7 +45,7 @@ export function audio(model,status) {
   draw()
 
   async function start() {
-    if (context?.state==='running' && processor) return true
+    if (running()) return true
     if (starting) return starting
     starting=(async()=>{
       try {
@@ -61,6 +61,7 @@ export function audio(model,status) {
           analyser.fftSize=data.length
           processor.connect(analyser).connect(context.destination)
           processor.onprocessorerror=()=>{
+            model.panic()
             processor.disconnect()
             processor=null
             power.setAttribute('aria-pressed',false)
@@ -89,5 +90,8 @@ export function audio(model,status) {
     status('Standby')
     refresh()
   }
-  return {send,start}
+  function running() {
+    return context?.state==='running' && !!processor
+  }
+  return {send,start,running}
 }
