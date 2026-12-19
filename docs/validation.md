@@ -9,7 +9,7 @@ The reference checkout started at `4552ef8` on `v0.2-polar`. Code revision `9dc8
 | `npm test` | 18 tests passed, including preset rendering at 44.1, 48 and 96 kHz across the bank, frequency checks, folded harmonics, FM sidebands, filters, the full matrix, note lifecycle, voice allocation, timing, effects and JSON compatibility |
 | `CHROMIUM=/usr/bin/chromium npm run test:browser` | All seven editor pages passed horizontal overflow checks at eight viewport sizes. The test observed real AudioWorklet output, silence after panic, local keys, Hold, demo cancellation, spectrum selection, live edits, save/load, program change and simulated channel 16 MIDI |
 | `node scripts/audition.js` | 20 seconds, 48 kHz stereo, signed 16-bit PCM. Two renders matched byte for byte. Peak after export normalization was −0.8 dBFS |
-| `git diff --check` | No whitespace errors in changes |
+| `git diff --check -C --find-copies-harder v0.2-polar...HEAD` | No whitespace errors with copy detection. The unmodified Polar archive retains its original whitespace. |
 
 Browser viewports in pixels were 1440×900, 1280×720, 1024×768, 768×1024, 390×844, 320×640, 844×390 and 568×320. The test serves local modules on a temporary loopback port. Omit `CHROMIUM` to use Playwright's installed Chromium. Set `CAPTURE` to an existing directory to save screenshots.
 
