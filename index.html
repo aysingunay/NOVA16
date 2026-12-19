@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#1a1c20">
+  <link rel="icon" href="data:,">
+  <title>NOVA16 — Hybrid Synthesizer</title>
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand">
+        <h1><svg viewBox="0 0 42 32" aria-hidden="true"><path d="M1 30 13 2h7L8 30zm11 0L24 2h7L19 30zm11 0L35 2h6L30 30z"/></svg>NOVA<span>16</span></h1>
+        <small>Hybrid Synthesizer</small>
+      </div>
+      <div class="display">
+        <div class="program">
+          <small id="bank"></small>
+          <strong id="patchName"></strong>
+          <select id="preset" aria-label="Factory preset"></select>
+        </div>
+        <button id="prev" aria-label="Previous preset" data-icon="left"></button>
+        <button id="next" aria-label="Next preset" data-icon="right"></button>
+        <button id="view" aria-label="Toggle spectrum and waveform">
+          <canvas id="scope" width="540" height="120"></canvas>
+          <small>Waveform</small>
+        </button>
+      </div>
+      <div class="tools">
+        <button id="load" data-icon="folder" title="Load a patch or performance">Load</button>
+        <button id="save" data-icon="save">Save</button>
+        <button id="midi" data-icon="midi" aria-pressed="false">MIDI</button>
+        <input id="file" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div id="master"></div>
+      <button id="power" data-icon="power" aria-pressed="false">Power</button>
+    </header>
+    <div class="rail">
+      <label class="part-select"><select id="part" aria-label="Selected part"></select></label>
+      <nav id="tabs" aria-label="Sound editor"></nav>
+    </div>
+    <section id="panels" aria-label="Parameters"></section>
+    <div class="transport">
+      <button id="down" aria-label="Octave down" data-icon="minus"></button>
+      <span id="octave"></span>
+      <button id="up" aria-label="Octave up" data-icon="plus"></button>
+      <button id="hold" data-icon="hold" aria-pressed="false">Hold</button>
+      <button id="demo" data-icon="play" aria-pressed="false">Demo</button>
+      <button id="tempo" title="Edit arpeggiator and tempo"></button>
+      <output id="status" aria-live="polite">Standby</output>
+      <button id="panic" data-icon="panic">All notes off</button>
+    </div>
+    <div class="keybed">
+      <div class="wheels">
+        <label><input id="bend" type="range" min="-200" max="200" value="0" aria-label="Pitch bend">Pitch</label>
+        <label><input id="mod" type="range" min="0" max="100" value="0" aria-label="Modulation wheel">Mod</label>
+      </div>
+      <div id="keyboard" aria-label="Keyboard"></div>
+    </div>
+    <footer><span>NOVA16 &nbsp; · &nbsp; <span id="version"></span></span><span>Designed by Aysin Gunay</span></footer>
+  </main>
+  <dialog id="saveDialog">
+    <form method="dialog">
+      <h2>Save sound</h2>
+      <label>Patch name <input id="name" maxlength="64" required></label>
+      <button value="patch" type="submit">Save patch</button>
+      <button value="multi" type="submit">Save all 16 parts</button>
+      <button value="cancel" formnovalidate>Cancel</button>
+    </form>
+  </dialog>
+  <noscript>NOVA16 needs JavaScript and Web Audio.</noscript>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

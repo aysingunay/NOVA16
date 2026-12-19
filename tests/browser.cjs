@@ -1,0 +1,121 @@
+const { chromium }=require('playwright')
+const assert=require('node:assert/strict')
+const { createServer }=require('node:http')
+const { readFile }=require('node:fs/promises')
+const { join }=require('node:path')
+
+const server=createServer(async(req,res)=>{
+  const file=req.url==='/' ? 'index.html' : req.url.slice(1)
+  if (!/^(index\.html|src\/(dsp\/)?\w+\.(css|js))$/.test(file)) return res.writeHead(404).end()
+  const data=await readFile(join(__dirname,'..',file))
+  const type={'html':'text/html','css':'text/css','js':'text/javascript'}[file.split('.').pop()]
+  res.writeHead(200,{'Content-Type':type}).end(data)
+})
+
+async function test() {
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM})
+  try {
+    const page=await browser.newPage()
+    page.setDefaultTimeout(5000)
+    const errors=[]
+    page.on('pageerror',error=>{ console.error(error); errors.push(error) })
+    page.on('console',msg=>{ if (msg.type()==='error') errors.push(msg.text()) })
+    // Tap the real output analyser. Only the external MIDI device is simulated.
+    await page.addInitScript(()=>{
+      const create=AudioContext.prototype.createAnalyser
+      AudioContext.prototype.createAnalyser=function() {
+        const analyser=create.call(this)
+        window.peak=()=>{
+          const samples=new Float32Array(analyser.fftSize)
+          analyser.getFloatTimeDomainData(samples)
+          return Math.max(...samples.map(Math.abs))
+        }
+        return analyser
+      }
+      const device={}
+      navigator.requestMIDIAccess=async()=>({inputs:new Map([['test',device]])})
+      window.midi=data=>device.onmidimessage({data})
+    })
+    await page.goto('http://127.0.0.1:'+server.address().port)
+    await page.waitForSelector('.panel')
+    const tab=name=>page.locator('#tabs').getByText(name,{exact:true}).click()
+    for (const [width,height] of [[1440,900],[1280,720],[1024,768],[768,1024],[390,844],[320,640],[844,390],[568,320]]) {
+      await page.setViewportSize({width,height})
+      await tab('Synth')
+      if (process.env.CAPTURE) await page.screenshot({path:process.env.CAPTURE+'/'+width+'.png'})
+      for (const title of ['Synth','Effects','Matrix','Multi','Modulation','Arp','Filters']) {
+        if (title!=='Synth') await tab(title)
+        const issues=await page.evaluate(()=>{
+          const issues=[]
+          const panels=document.getElementById('panels')
+          if (panels.clientHeight<80) issues.push('Editor height')
+          if (document.body.scrollWidth>innerWidth) issues.push('Body overflow')
+          for (const el of document.querySelectorAll('#panels, .panel, .wave, header')) {
+            if (el.scrollWidth>el.clientWidth+2) issues.push(el.className+' '+el.scrollWidth+'/'+el.clientWidth)
+          }
+          return issues
+        })
+        assert.deepEqual(issues,[],width+'px '+title+' '+issues)
+      }
+      console.log('Seven editor pages fit',width,'×',height)
+    }
+    await page.setViewportSize({width:1280,height:720})
+    await tab('Synth')
+    const playing=()=>page.waitForFunction(()=>window.peak?.()>.01)
+    const silent=()=>page.waitForFunction(()=>window.peak()===0)
+    await page.keyboard.down('a')
+    await playing()
+    await page.keyboard.up('a')
+    await page.click('#panic')
+    await silent()
+    await page.click('#hold')
+    await page.click('#key60')
+    await playing()
+    await page.click('#hold')
+    await page.click('#view')
+    assert.equal(await page.textContent('#view small'),'Spectrum')
+    await page.click('#demo')
+    await page.click('#panic')
+    await page.waitForTimeout(400)
+    await silent()
+
+    await page.selectOption('#preset','16')
+    await page.selectOption('#part','15')
+    await page.selectOption('#preset','19')
+    await page.selectOption('#part','0')
+    assert.equal(await page.inputValue('#preset'),'16')
+    const index=page.getByRole('slider',{name:'Osc 1 FM index'})
+    await index.press('ArrowUp')
+    assert.equal(await index.getAttribute('aria-valuenow'),'14')
+    await tab('Matrix')
+    await page.getByText('57–64').click()
+    await page.getByLabel('Slot 64 Source').selectOption('Envelope 8')
+    await page.getByLabel('Slot 64 Destination').selectOption('Pitch')
+    await page.getByRole('slider',{name:'Slot 64 Amount'}).press('End')
+    await page.click('#save')
+    const download=page.waitForEvent('download')
+    await page.click('button[value="multi"]')
+    const file=await (await download).path()
+    const {parts}=JSON.parse(await readFile(file,'utf8'))
+    assert.equal(parts.length,16)
+    assert.equal(parts[15].name,'C004 · Prism')
+    assert.equal(parts[0].params.amount64,100)
+    assert.equal(parts[0].params.fm1,14)
+    await page.selectOption('#preset','0')
+    await page.setInputFiles('#file',file)
+    await page.waitForFunction(()=>document.getElementById('status').textContent.startsWith('Loaded'))
+    assert.equal(await page.inputValue('#preset'),'16')
+    await page.click('#midi')
+    await page.evaluate(()=>window.midi([0xc0,4]))
+    assert.equal(await page.inputValue('#preset'),'4')
+    await page.evaluate(()=>window.midi([0x9f,60,110]))
+    await playing()
+    await page.evaluate(()=>window.midi([0xbf,120,0]))
+    await silent()
+    await page.click('#power')
+    await page.waitForFunction(()=>document.getElementById('power').getAttribute('aria-pressed')==='false')
+    assert.deepEqual(errors,[])
+    console.log('AudioWorklet, keyboard, transport, patch round trip and MIDI passed')
+  } finally { await browser.close() }
+}
+server.listen(0,'127.0.0.1',()=>test().finally(()=>server.close()))

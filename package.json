@@ -10,5 +10,11 @@
     "bench": "node tests/benchmark.js",
     "test:browser": "node tests/browser.cjs"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "playwright": "1.61.1",
+    "prettier": "3.8.3"
+  }
 }
