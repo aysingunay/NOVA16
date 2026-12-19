@@ -58,7 +58,7 @@ const programs = [
   { ...polar.pad, name:'B005 · Cirrus', mode1:'Hypersaw', unison1:13, wave2:'triangle', pitch2:7, cutoff1:55, envamt1:26, attack2:2.3, lfodepth1:36, lforate1:.12 },
   { ...polar.pluck, name:'B006 · Afterimage', mode1:'Hypersaw', unison1:9, delaytime:.25, bpm:120, delaymod:23, feedback:52, arpmode:'As Played', division:'1/8' },
   { ...single, name:'B007 · Hard Syncopation', level2:60, pitch2:19, ring:76, ftype2:'highpass', cutoff2:32, res1:45, glide:18, delaymix:21, drive:20 },
-  { ...single, name:'B008 · Acid Steps', arpmode:'Up', gate:45, swing:40, cutoff1:34, res1:66, drive1:45, envamt1:72, sustain2:0, decay2:.16, release1:.095, delaymix:19 },
+  { ...single, name:'B008 · Acid Steps', arpmode:'Up', gate:45, swing:40, cutoff1:34, res1:66, drive1:45, envamt1:72, sustain2:0, decay2:.16, release1:.1, delaymix:19 },
   { ...single, name:'C001 · Electric Tines', mode1:'FM', fm1:13, ratio1:3, source1:'Envelope 3', dest1:'FM', amount1:42, decay3:.23, sustain3:0, sustain1:.22, decay1:1.3, release1:.6, chorusmix:24, reverbmix:20 },
   { ...single, name:'C002 · Arc Bell', mode1:'FM', fm1:37, ratio1:3.5, release1:2.3, decay1:2.1, sustain1:0, reverbmix:42, delaymix:15 },
   { ...polar.bass, name:'C003 · Phase Bass', mode1:'FM', fm1:46, ratio1:1, cutoff1:62, drive:23, bass:2 },

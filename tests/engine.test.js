@@ -1,0 +1,193 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Engine, LANES, VOICES } from '../src/dsp/engine.js'
+import { saw, pulse } from '../src/dsp/oscillator.js'
+import { Effects } from '../src/dsp/effects.js'
+import { compile } from '../src/dsp/modulation.js'
+import { part, session, factory, serialize, deserialize } from '../src/presets.js'
+import { normalize, schema, sources, targets } from '../src/parameters.js'
+import { routeMidi } from '../src/midi.js'
+
+const rate=48000
+function render(engine, frames=4800) {
+  const l=new Float32Array(frames), r=l.slice()
+  engine.render(l,r)
+  for (const channel of [l,r]) assert.ok(channel.every(x=>Math.abs(x)<=1),'finite, bounded audio')
+  return l
+}
+const rms = samples => Math.sqrt(samples.reduce((sum,x)=>sum+x*x,0)/samples.length)
+function instrument(params={},sampleRate=rate) {
+  const state=part(0,4)
+  Object.assign(state.params,{ftype1:'Bypass', wave1:'sine', attack1:.005,sustain1:1,release1:.05},params)
+  return new Engine(sampleRate,[state])
+}
+function tone(params) {
+  const engine=instrument(params)
+  engine.note(0,69,1)
+  return render(engine)
+}
+function magnitude(buffer,hz) {
+  let x=0,y=0
+  for (let i=0;i<buffer.length;i++) {
+    const phase=2*Math.PI*i*hz/rate
+    x+=buffer[i]*Math.cos(phase)
+    y+=buffer[i]*Math.sin(phase)
+  }
+  return Math.hypot(x,y)*2/buffer.length
+}
+
+test('factory banks are fully specified, bounded and audible at different sample rates',()=>{
+  for (const [i,{params}] of factory.entries()) {
+    assert.deepEqual(Object.keys(params),Object.keys(schema))
+    for (const id in params) assert.equal(normalize(schema[id],params[id]),params[id],id)
+    const engine=new Engine([44100,48000,96000][i%3],[part(0,i)])
+    engine.note(0,60,.85)
+    assert.ok(rms(render(engine,24000))>.0001,factory[i].name)
+  }
+})
+
+test('each primary and sub oscillator tunes independently',()=>{
+  for (let i=1;i<=6;i++) {
+    const options=i<=4 ? {['level'+i]:70,['pitch'+i]:12,['wave'+i]:'sine'} : {['sub'+(i-4)]:70}
+    const output=tone({level1:0,...options}).slice(2400)
+    const peak=i<=4 ? 880 : i===5 ? 220 : 110
+    assert.ok(magnitude(output,peak)>.035)
+    assert.ok(magnitude(output,440)<.004)
+  }
+})
+
+test('discontinuity correction attenuates folded harmonics',()=>{
+  for (const wave of [saw,pulse]) {
+    const sound=Float32Array.from({length:4800},(_,i)=>wave((i*7%48)/48,7/48,.5))
+    assert.ok(magnitude(sound,7000)>.5)
+    assert.ok(magnitude(sound,13000)<.03)
+  }
+})
+
+test('FM produces sidebands, tables morph, and hypersaw decorrelates stereo',()=>{
+  assert.ok(magnitude(tone({mode1:'FM',fm1:24,ratio1:3}).slice(2400),880)>.015)
+  assert.ok(magnitude(tone({mode1:'Wavetable',table1:100}).slice(2400),2640)>.008)
+  assert.ok(magnitude(tone({mode1:'Wavetable',table1:0}).slice(2400),2640)<.001)
+  const engine=instrument({mode1:'Hypersaw',unison1:11})
+  engine.note(0,60,1)
+  const l=new Float32Array(4096),r=l.slice()
+  engine.render(l,r)
+  assert.ok(rms(l.map((x,i)=>x-r[i]))>.01)
+})
+
+test('all filter stages and modes change the signal, including at high resonance',()=>{
+  for (let i=1;i<=4;i++) for (const mode of ['lowpass','highpass','bandpass','notch']) {
+    const out=tone({['ftype'+i]:mode,['cutoff'+i]:42,['res'+i]:100,['drive'+i]:50})
+    assert.notDeepEqual(out,tone({}))
+  }
+  assert.ok(rms(tone({ftype1:'lowpass',cutoff1:5}))<.005)
+})
+
+test('all 64 slots compile and the eighth LFO, eighth envelope and last macro reach audio',()=>{
+  const options={lfodepth8:100,lfowave8:'square',macro16:100}
+  for (let i=1;i<=64;i++) Object.assign(options,{['source'+i]:sources[i%(sources.length-1)+1],
+    ['dest'+i]:targets[i%(targets.length-1)+1],['amount'+i]:15})
+  assert.equal(compile({...part(0).params,...options}).routes.length,64)
+  render(instrument(options))
+  for (const source64 of ['LFO 8','Envelope 8','Macro 16']) {
+    const out=tone({lfodepth8:100,lfowave8:'square',macro16:100,sustain8:1,source64,dest64:'Pitch',amount64:100})
+    assert.ok(magnitude(out.slice(2400),880)>.035,source64)
+  }
+})
+
+test('voice release, sustain, local overlap, all notes off and panic',()=>{
+  const engine=instrument({delaymix:100,reverbmix:50})
+  const midi=(...data)=>routeMidi(engine.parts,data,event=>engine.dispatch(event))
+  midi(144,69,100)
+  render(engine)
+  midi(176,64,127)
+  midi(144,69,0)
+  assert.ok(rms(render(engine))>.01)
+  engine.note(0,69,1)
+  midi(176,64,0)
+  assert.ok(engine.parts[0].held.has(69))
+  engine.note(0,69,0)
+  render(engine)
+  assert.ok(!engine.voices.some(v=>v.active))
+  midi(144,60,88)
+  midi(176,123,0)
+  assert.equal(rms(render(engine)),0)
+  engine.panic()
+  assert.equal(rms(render(engine,rate)),0)
+})
+
+test('MIDI fans out across channel layers and isolates other parts',()=>{
+  const states=session()
+  states[15].channel=1
+  const engine=new Engine(rate,states)
+  for (const data of [[144,60,96],[224,127,127],[176,1,127],[208,127]]) {
+    routeMidi(states,data,e=>engine.dispatch(e))
+  }
+  for (const i of [0,15]) {
+    assert.equal(engine.parts[i].held.get(60),96/127)
+    for (const key of ['bend','mod','pressure']) assert.equal(engine.parts[i].controls[key],1)
+  }
+  assert.equal(engine.parts[1].held.size,0)
+  assert.equal(engine.parts[1].controls.mod,0)
+  assert.ok(rms(render(engine))>.01)
+})
+
+test('16 parts play together and stealing enforces both budgets',()=>{
+  const engine=new Engine(rate)
+  for (let i=0;i<16;i++) engine.note(i,48+i,.9)
+  render(engine)
+  assert.equal(new Set(engine.voices.filter(v=>v.active).map(v=>v.part)).size,16)
+  for (let i=0;i<60;i++) engine.note(1,i,.8)
+  assert.equal(engine.voices.filter(v=>v.active).length,VOICES)
+  const patch=part(1)
+  patch.params.unison1=32
+  engine.update(1,patch)
+  assert.ok(engine.voices.reduce((sum,v)=>sum+(v.active?v.part.patch.lanes:0),0)<=LANES)
+  render(engine)
+})
+
+test('arp timing is independent of render blocks, including swing, gate, and octave wraps',()=>{
+  const engine=instrument({arpmode:'Up Down',arpoct:2,bpm:120,swing:50,gate:50})
+  engine.note(0,64,1)
+  engine.note(0,60,1)
+  const events=[]
+  for (const period of [7500,4500,7500,4500,7500,4500]) {
+    render(engine,127)
+    events.push(engine.voices.find(v=>v.active && v.mod.released<0).note)
+    render(engine,period-127)
+    assert.ok(!engine.voices.some(v=>v.active && v.mod.released<0))
+  }
+  assert.deepEqual(events,[60,64,72,76,72,64])
+  engine.note(0,64,0)
+  engine.note(0,60,0)
+  assert.equal(rms(render(engine).slice(-1000)),0)
+})
+
+test('effects return delayed energy, remain stable and clear on reset',()=>{
+  for (const mix of ['delaymix','reverbmix','chorusmix']) {
+    const fx=new Effects(rate), l=new Float32Array(rate), r=l.slice()
+    const p={...part(0,4).params,[mix]:100,feedback:85,size:100}
+    l[0]=1
+    fx.process(l,r,rate,p)
+    assert.ok(rms(l.slice(200))>.00001,mix)
+    assert.ok(l.every(x=>Number.isFinite(x)))
+    fx.reset()
+    l.fill(0)
+    r.fill(0)
+    fx.process(l,r,rate,p)
+    assert.equal(rms(l)+rms(r),0)
+  }
+})
+
+test('legacy patch migration, round trips, and malformed data isolation',()=>{
+  const states=session()
+  states[1].params.unison1=9
+  const migrated=deserialize(JSON.stringify({version:'0.3',params:{unison1:999,wave1:'invalid',grain1:1}}),states,1)
+  assert.equal(migrated[1].params.unison1,32)
+  assert.equal(migrated[1].params.wave1,'sawtooth')
+  assert.equal(states[1].params.unison1,9)
+  assert.deepEqual(deserialize(serialize(states,1,true),session(),0),states)
+  assert.deepEqual(deserialize(serialize(states,1,false),session(),1),states)
+  for (const invalid of ['{}','null','{"parts":[]}','{"params":{"unknown":1}}'])
+    assert.throws(()=>deserialize(invalid,states,0))
+})
