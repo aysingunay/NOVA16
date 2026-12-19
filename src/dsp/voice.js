@@ -1,4 +1,4 @@
-import { cutoffHz } from '../parameters.js'
+import { cutoffHz, targetIndex, sourceIndex } from '../parameters.js'
 import { Oscillator, clamp } from './oscillator.js'
 import { Modulators } from './modulation.js'
 
@@ -88,15 +88,16 @@ export class Voice {
     const a = mod.advance(patch, controls, dt)
     this.pitch += (this.note - this.pitch) * (p.glide ? 1 - Math.exp(-dt / (p.glide * 0.004)) : 1)
     this.bend += (controls.bend - this.bend) * (1 - Math.exp(-dt / 0.005))
-    const pitch = this.pitch + p.transpose + part.shift + this.bend * 2 + a[1] * 12
+    const pitch = this.pitch + p.transpose + part.shift + this.bend * 2 + a[targetIndex.pitch] * 12
     const base = (440 / rate) * 2 ** ((pitch - 69) / 12)
     l.fill(0)
     r.fill(0)
     for (let i = 0; i < 6; i++) {
       const osc = patch.oscillators[i]
       if (!osc.active) continue
-      const level = i < 4 ? clamp(osc.level + a[13 + i]) : osc.level
-      const frequency = i < 4 && a[9 + i] ? base * 2 ** a[9 + i] : base
+      const level = i < 4 ? clamp(osc.level + a[targetIndex.level + i]) : osc.level
+      const frequency =
+        i < 4 && a[targetIndex.oscillatorPitch + i] ? base * 2 ** a[targetIndex.oscillatorPitch + i] : base
       if (i === 1 && p.ring) {
         this.ringL.fill(0)
         this.ringR.fill(0)
@@ -118,25 +119,25 @@ export class Voice {
       const f = patch.filters[i]
       if (f.ftype === 'Bypass') continue
       const octaves =
-        (a[2] + a[17 + i]) * 5 +
-        mod.values[2] * f.envamt * 0.05 +
+        (a[targetIndex.cutoff] + a[targetIndex.filterCutoff + i]) * 5 +
+        mod.values[sourceIndex.envelope + 1] * f.envamt * 0.05 +
         ((pitch - 60) * f.keytrack) / 1200 +
-        (i === 0 ? mod.values[9] : 0)
+        (i === 0 ? mod.values[sourceIndex.lfo] : 0)
       this.filters[i].process(
         l,
         r,
         n,
         f.ftype,
         cutoffHz(f.cutoff) * 2 ** octaves,
-        clamp(f.res / 100 + a[3]),
+        clamp(f.res / 100 + a[targetIndex.resonance]),
         f.drive,
         rate
       )
     }
-    const target = 0.19 * mod.values[1] * (1 + a[4])
+    const target = 0.19 * mod.values[sourceIndex.envelope] * (1 + a[targetIndex.volume])
     const delta = (target - this.amp) / n
-    const panL = Math.sqrt(1 - a[5]),
-      panR = Math.sqrt(1 + a[5])
+    const panL = Math.sqrt(1 - a[targetIndex.pan]),
+      panR = Math.sqrt(1 + a[targetIndex.pan])
     for (let i = 0; i < n; i++) {
       this.amp += delta
       const mid = (l[i] + r[i]) * 0.5

@@ -1,4 +1,4 @@
-import { numbers, sources, targets, SLOT_COUNT } from '../parameters.js'
+import { numbers, sources, targets, SLOT_COUNT, sourceIndex, targetIndex } from '../parameters.js'
 import { configureOscillator, clamp } from './oscillator.js'
 
 const indexed = (p, fields, count) =>
@@ -11,7 +11,7 @@ export function preparePart({ params, channel, gain, pan, shift, mute }) {
 
 export function compile(p) {
   const routes = []
-  const enabled = new Set([1, 2, 9])
+  const enabled = new Set([sourceIndex.envelope, sourceIndex.envelope + 1, sourceIndex.lfo])
   const oscillators = numbers(6).map((i) => configureOscillator(p, i))
   let lanes = 0
   for (const i of numbers(SLOT_COUNT)) {
@@ -25,15 +25,15 @@ export function compile(p) {
   }
   for (let i = 0; i < 6; i++) {
     const osc = oscillators[i]
-    osc.active = osc.level > 0 || (i < 4 && routes.some((r) => r.dest === i + 13))
+    osc.active = osc.level > 0 || (i < 4 && routes.some((r) => r.dest === i + targetIndex.level))
     if (osc.active) lanes += osc.lanes.length
   }
   const env = indexed(p, 'attack decay sustain release curve velocity', 8)
   const lfo = indexed(p, 'lfowave lforate lfophase lfodelay lfodepth lfosmooth', 8)
   for (let i = 0; i < 8; i++) {
-    env[i].active = enabled.has(i + 1)
+    env[i].active = enabled.has(sourceIndex.envelope + i)
     env[i].exponent = 2 ** (env[i].curve / 50)
-    lfo[i].active = enabled.has(i + 9)
+    lfo[i].active = enabled.has(sourceIndex.lfo + i)
   }
   // Only send scalar engine/FX fields alongside the compiled data. IDs
   // ending in a number are already represented by the arrays above.
@@ -89,13 +89,13 @@ export class Modulators {
     this.phases.fill(0)
     this.values.fill(0)
     for (let i = 0; i < 8; i++) this.randomValues[i] = this.random()
-    this.values[17] = velocity
-    this.values[18] = (note - 60) / 60
+    this.values[sourceIndex.velocity] = velocity
+    this.values[sourceIndex.keyTrack] = (note - 60) / 60
   }
   release() {
     if (this.released >= 0) return
     this.released = 0
-    for (let i = 0; i < 8; i++) this.releaseStart[i] = this.values[1 + i]
+    for (let i = 0; i < 8; i++) this.releaseStart[i] = this.values[sourceIndex.envelope + i]
   }
   advance(patch, controls, seconds) {
     this.age += seconds
@@ -104,9 +104,9 @@ export class Modulators {
     for (let i = 0; i < 8; i++) {
       const e = patch.env[i]
       if (e.active) {
-        v[i + 1] =
+        v[sourceIndex.envelope + i] =
           this.released < 0
-            ? envelope(e, this.age) * (1 - ((1 - v[17]) * e.velocity) / 100)
+            ? envelope(e, this.age) * (1 - ((1 - v[sourceIndex.velocity]) * e.velocity) / 100)
             : this.releaseStart[i] * Math.max(0, 1 - this.released / e.release) ** e.exponent
       }
       const lfo = patch.lfo[i]
@@ -120,12 +120,12 @@ export class Modulators {
       const depth = lfo.lfodepth / 100 + (i === 0 ? controls.mod : 0)
       const target = wave(lfo.lfowave, phase, this.randomValues[i]) * depth
       const amount = lfo.lfosmooth ? 1 - Math.exp((-seconds * 500) / lfo.lfosmooth) : 1
-      v[i + 9] += (target - v[i + 9]) * amount
+      v[sourceIndex.lfo + i] += (target - v[sourceIndex.lfo + i]) * amount
     }
-    v[19] = controls.mod
-    v[20] = controls.pressure
-    v[21] = controls.bend
-    for (let i = 0; i < 16; i++) v[22 + i] = patch.macros[i]
+    v[sourceIndex.wheel] = controls.mod
+    v[sourceIndex.pressure] = controls.pressure
+    v[sourceIndex.bend] = controls.bend
+    for (let i = 0; i < 16; i++) v[sourceIndex.macro + i] = patch.macros[i]
     const a = this.amounts
     a.fill(0)
     for (let i = 0; i < patch.routes.length; i++) {

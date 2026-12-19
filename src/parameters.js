@@ -30,6 +30,32 @@ export const targets = [
   ...labels('Level', 4),
   ...labels('Cutoff', 4)
 ]
+// Compile named routes to contiguous typed-array offsets. Indexed families
+// share their first offset with a zero-based oscillator or modulator index.
+export const sourceIndex = {
+  envelope: sources.indexOf('Envelope 1'),
+  lfo: sources.indexOf('LFO 1'),
+  velocity: sources.indexOf('Velocity'),
+  keyTrack: sources.indexOf('Key Track'),
+  wheel: sources.indexOf('Mod Wheel'),
+  pressure: sources.indexOf('Pressure'),
+  bend: sources.indexOf('Pitch Bend'),
+  macro: sources.indexOf('Macro 1')
+}
+export const targetIndex = {
+  pitch: targets.indexOf('Pitch'),
+  cutoff: targets.indexOf('Cutoff'),
+  resonance: targets.indexOf('Resonance'),
+  volume: targets.indexOf('Volume'),
+  pan: targets.indexOf('Pan'),
+  table: targets.indexOf('Wavetable'),
+  fm: targets.indexOf('FM'),
+  width: targets.indexOf('Pulse Width'),
+  oscillatorPitch: targets.indexOf('Pitch 1'),
+  level: targets.indexOf('Level 1'),
+  filterCutoff: targets.indexOf('Cutoff 1')
+}
+
 export const schema = {}
 function dial(id, label, value, min = 0, max = 100, step = 1, unit = '%') {
   schema[id] = { id, label, value, min, max, step, unit }

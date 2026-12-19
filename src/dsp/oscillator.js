@@ -1,3 +1,5 @@
+import { targetIndex } from '../parameters.js'
+
 export const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
 const SIZE = 2048
 const sine = Float32Array.from({ length: SIZE + 1 }, (_, i) => Math.sin((i * 2 * Math.PI) / SIZE))
@@ -99,13 +101,13 @@ export function configureOscillator(p, i) {
   return {
     type: types[mode === 'Virtual Analog' ? wave : mode],
     morph: mode === 'Wavetable',
-    position: p['table' + i] / 100,
+    position: sub ? 0 : p['table' + i] / 100,
     lanes,
     norm: 1 / Math.sqrt(energy),
     level,
     width: sub ? 0.5 : p['shape' + i] / 100,
-    ratio: p['ratio' + i],
-    index: p['fm' + i] / 100
+    ratio: sub ? 1 : p['ratio' + i],
+    index: sub ? 0 : p['fm' + i] / 100
   }
 }
 
@@ -134,8 +136,8 @@ export class Oscillator {
   add(osc, base, level, mods, left, right, n, rate) {
     this.age += n / rate
     const gain = level * osc.norm
-    const width = clamp(osc.width + mods[8] * 0.45, 0.05, 0.95)
-    const pos = osc.morph ? clamp(osc.position + mods[6]) * 3 : 1
+    const width = clamp(osc.width + mods[targetIndex.width] * 0.45, 0.05, 0.95)
+    const pos = osc.morph ? clamp(osc.position + mods[targetIndex.table]) * 3 : 1
     const frame = Math.min(2, Math.floor(pos))
     const mix = pos - frame
     for (let j = 0; j < osc.lanes.length; j++) {
@@ -168,7 +170,8 @@ export class Oscillator {
         modStep = dt * osc.ratio
         // Sine-on-sine FM via its integrated phase. Limit the index near
         // Nyquist using the estimated occupied bandwidth (Carson's rule).
-        depth = clamp((0.48 - dt) / modStep - 1, 0, 8 * clamp(osc.index + mods[7])) / (2 * Math.PI)
+        depth =
+          clamp((0.48 - dt) / modStep - 1, 0, 8 * clamp(osc.index + mods[targetIndex.fm])) / (2 * Math.PI)
         modStep %= 1
       }
       for (let k = 0; k < n; k++) {
