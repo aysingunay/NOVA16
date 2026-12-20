@@ -325,3 +325,17 @@ test('legacy inactive filters are bypassed on import', () => {
   assert.equal(patch.params.ftype1, 'highpass')
   for (let i = 2; i <= 4; i++) assert.equal(patch.params['ftype' + i], 'Bypass')
 })
+
+test('fractional delay stays finite when the read cursor rounds to the end of the ring', () => {
+  const fx = new Effects(rate)
+  const p = { ...part(0, 4).params, delaymix: 100, delaytime: 0.335, feedback: 50 }
+  // 0.335 × 48000 is just over 16080. The first read after wrapping
+  // with a cursor at 16080 must return the sample at the start of the ring.
+  const wrap = Math.ceil(rate * 1.52) + 2
+  const l = new Float32Array(wrap + 16080 + 128)
+  const r = l.slice()
+  l[wrap] = 0.25
+  fx.process(l, r, l.length, p)
+  assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite))
+  assert.ok(l[wrap + 16080] > 0.05)
+})

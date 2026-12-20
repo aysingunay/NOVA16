@@ -19,6 +19,8 @@ class DelayLine {
     if (samples > this.valid) return 0
     let index = this.cursor - samples
     if (index < 0) index += this.data.length
+    // Tiny negative offsets can round up to exactly the ring length.
+    if (index === this.data.length) index = 0
     const i = Math.floor(index)
     const next = i + 1 === this.data.length ? 0 : i + 1
     return this.data[i] + (this.data[next] - this.data[i]) * (index - i)
