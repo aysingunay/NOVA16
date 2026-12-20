@@ -5,7 +5,7 @@ import { saw, pulse } from '../src/dsp/oscillator.js'
 import { Effects } from '../src/dsp/effects.js'
 import { compile } from '../src/dsp/modulation.js'
 import { part, session, factory, serialize, deserialize } from '../src/presets.js'
-import { normalize, schema, sources, targets } from '../src/parameters.js'
+import { normalize, schema, sources, targets, VERSION } from '../src/parameters.js'
 import { routeMidi } from '../src/midi.js'
 
 const rate = 48000
@@ -226,6 +226,27 @@ test('legacy patch migration, round trips, and malformed data isolation', () => 
   assert.deepEqual(deserialize(serialize(states, 1, false), session(), 1), states)
   for (const invalid of ['{}', 'null', '{"parts":[]}', '{"params":{"unknown":1}}'])
     assert.throws(() => deserialize(invalid, states, 0))
+})
+
+test('patch credits survive both file formats and clear on uncredited imports', () => {
+  const initial = session()
+  initial[2].pan = 36
+  const patch = { ...factory[0], author: '  İlkay  ', bank: 'North', category: 'Pluck' }
+  const states = deserialize(JSON.stringify(patch), initial, 2)
+  const json = serialize(states, 2, false)
+  assert.deepEqual(JSON.parse(json), { version: VERSION, ...patch, author: 'İlkay' })
+  assert.equal(states[2].pan, 36)
+  assert.deepEqual(deserialize(serialize(states, 2, true), session(), 0), states)
+  assert.deepEqual(deserialize(json, initial, 2), states)
+  const [, , next] = deserialize(
+    JSON.stringify({ ...factory[1], author: 1, category: ' ', bank: 'x'.repeat(100) }),
+    states,
+    2
+  )
+  assert.equal(next.author, undefined)
+  assert.equal(next.category, undefined)
+  assert.equal(next.bank.length, 64)
+  assert.equal(states[2].author, 'İlkay')
 })
 
 test('a held silent part wakes on a live edit after the effect tail timeout', () => {

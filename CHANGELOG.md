@@ -9,6 +9,7 @@
 - A per-part rack with saturation, shelving EQ, chorus, cross-feedback delay, reverb and compression
 - Sixteen independent parts, audio-clock arpeggiators, Web MIDI input, channel layering, and whole-performance JSON files
 - Twenty-four factory programs in the Polar, Voltage and Digital banks
+- Optional author, category and bank tags for individual sounds and performances, with imported banks available from the preset menu
 - A responsive editor, live waveform and spectrum views, offline rendering, automated tests, throughput benchmarks and a listening example
 
 ### Changed

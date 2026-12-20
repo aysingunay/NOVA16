@@ -23,7 +23,7 @@
           <div class="program">
             <small id="bank"></small>
             <strong id="patchName"></strong>
-            <select id="preset" aria-label="Factory preset"></select>
+            <select id="preset" aria-label="Preset" aria-describedby="bank patchName"></select>
           </div>
           <button id="prev" aria-label="Previous preset" data-icon="left"></button>
           <button id="next" aria-label="Next preset" data-icon="right"></button>
@@ -89,6 +89,9 @@
       <form method="dialog">
         <h2>Save sound</h2>
         <label>Patch name <input id="name" maxlength="64" required /></label>
+        <label>Bank <input id="bankName" maxlength="64" /></label>
+        <label>Category <input id="category" maxlength="64" /></label>
+        <label>Author <input id="author" maxlength="64" /></label>
         <button value="patch" type="submit">Save patch</button>
         <button value="multi" type="submit">Save all 16 parts</button>
         <button value="cancel" formnovalidate>Cancel</button>

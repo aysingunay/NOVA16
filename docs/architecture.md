@@ -91,4 +91,6 @@ Each part has a stereo rack. Saturation feeds low and high shelving adjustments 
 
 A patch is a JSON object with `version`, `name` and a flat `params` object. A performance has `version` and exactly 16 `parts`. Each part carries its own name, parameters, MIDI channel (1–16), gain (0–100), pan (−100–100), shift (−24–24) and Boolean mute. Part indices in code are zero-based. MIDI channel labels are one-based. Master volume, transport, performance controllers and running DSP state are transient.
 
+Patches and individual parts support optional `author`, `category` and `bank` strings. The importer trims each value, limits it to 64 UTF-16 code units and discards empty or non-string values. Replacing a patch also replaces its credits. The browser copies parts with a bank name into a temporary preset collection when loading a performance. It groups entries in first-seen bank order and preserves part order within each bank. The copies exclude mixer fields.
+
 The importer builds a new state before committing it. It accepts a recognized subset of parameters, fills absent fields from defaults, clamps and quantizes finite values, and ignores unknown fields. It rejects empty or unrecognized patches and malformed part sets. The UI limits input to 2 MB. Original 0.x patch names and matching controls are accepted. The original source is retained in `legacy/index.html`.

@@ -61,4 +61,8 @@ Enable **MIDI** and grant browser permission to listen to connected inputs. Enab
 
 **Save patch** stores the selected program. **Save all 16 parts** stores all sounds and mixer assignments. **Load** accepts either JSON file. A patch preserves the destination part's channel and mix. A performance replaces all 16 parts. Export a backup before replacing unsaved edits.
 
+Enter **Bank**, **Category** and **Author** in the Save dialog to credit the selected sound. These fields are optional. The display shows the category and author above the patch name. Open Save to see or edit the complete credit on a small screen.
+
+To build a bank, give several parts the same bank name and save the performance. When you load it, the preset menu groups those sounds by bank after the factory programs. The arrows step through both collections. Choosing a preset replaces the sound on the selected part, preserving its mixer settings. To play an existing part without replacing its sound, use the part selector. The menu keeps the original sounds until you load another performance or close the page. MIDI Program Change still addresses only the 24 factory programs.
+
 The loader recognizes the original flat patch format and keeps compatible parameter IDs. Legacy documents contain dormant controls. Filters 2–4 default to bypass on migration. Unsupported modes fall back to Virtual Analog. Recheck levels, resonance, LFO movement and effects after migration because the new engine has different gain staging and algorithms. Use the archived instrument for the exact previous sound.

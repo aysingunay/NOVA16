@@ -1,6 +1,6 @@
 import { $, el, icon, pad, knob } from './controls.js'
 import { VERSION } from './parameters.js'
-import { factory, session, banks, serialize, deserialize } from './presets.js'
+import { factory, session, banks, serialize, deserialize, applyPatch, patchTags } from './presets.js'
 import { editor } from './editor.js'
 import { audio } from './audio.js'
 import { routeMidi } from './midi.js'
@@ -30,14 +30,22 @@ $('master').append(
   })
 )
 
+const programs = [...factory]
+const slots = new WeakMap()
+const tagInput = (key) => $(key === 'bank' ? 'bankName' : key)
+
 function refresh() {
-  const { name, params, mute } = current()
-  const id = factory.findIndex((p) => p.name === name)
+  const { name, params, mute, category, author, bank } = current()
+  const slot = slots.get(current())
+  const matches = (p) => p?.name === name && patchTags.every((key) => p[key] === current()[key])
+  const id = matches(programs[slot]) ? slot : programs.findIndex(matches)
+  const isFactory = id >= 0 && id < factory.length
   $('part').value = model.index
   $('preset').value = id
-  $('bank').textContent =
-    (id < 0 ? 'User patch' : name.slice(0, 4) + '  /  ' + banks[id >> 3]) + (mute ? '  ·  Muted' : '')
-  $('patchName').textContent = id < 0 ? name : name.slice(7)
+  const label = isFactory ? [name.slice(0, 4), banks[id >> 3]] : [category || bank || 'User patch', author]
+  $('bank').textContent = (mute ? 'Muted · ' : '') + label.filter(Boolean).join(' / ')
+  $('patchName').textContent = isFactory ? name.slice(7) : name
+  $('preset').title = [bank, name, category, author].filter(Boolean).join(' · ')
   $('tempo').textContent = params.bpm + ' BPM'
   $('bend').value = wheels[model.index].bend * 200
   $('mod').value = wheels[model.index].mod * 100
@@ -57,9 +65,10 @@ function selectPart(index) {
   render(true)
 }
 function program(index, id) {
-  const patch = factory[id]
+  const patch = programs[id]
   if (!patch) return
-  model.parts[index] = { ...model.parts[index], name: patch.name, params: { ...patch.params } }
+  model.parts[index] = applyPatch(model.parts[index], patch)
+  slots.set(model.parts[index], id)
   update(index, true)
   if (index === model.index || $('panels').className === 'multi') render()
 }
@@ -69,14 +78,40 @@ for (const [i, bank] of banks.entries()) {
   for (let j = i * 8; j < i * 8 + 8; j++) group.append(new Option(factory[j].name, j))
   $('preset').append(group)
 }
+
+// Keep a snapshot of the named banks in the last performance, independent of live edits.
+function loadBanks(parts) {
+  programs.length = factory.length
+  $('preset')
+    .querySelectorAll('.imported')
+    .forEach((group) => group.remove())
+  const groups = new Map()
+  for (const patch of parts) {
+    if (!patch.bank) continue
+    if (!groups.has(patch.bank)) groups.set(patch.bank, [])
+    groups.get(patch.bank).push(patch)
+  }
+  for (const [bank, patches] of groups) {
+    const group = el('optgroup', 'imported')
+    group.label = bank
+    for (const patch of patches) {
+      const label = [patch.name, patch.author].filter(Boolean).join(' · ')
+      group.append(new Option(label, programs.length))
+      slots.set(patch, programs.length)
+      programs.push(applyPatch({}, patch))
+    }
+    $('preset').append(group)
+  }
+}
+
 model.parts.forEach((_, i) => $('part').add(new Option('Part ' + pad(i + 1), i)))
 $('part').onchange = (e) => selectPart(+e.target.value)
 $('preset').onchange = (e) => program(model.index, +e.target.value)
-$('prev').onclick = () =>
-  program(model.index, (Math.max(0, +$('preset').value) + factory.length - 1) % factory.length)
-$('next').onclick = () => program(model.index, (+$('preset').value + 1) % factory.length)
+$('prev').onclick = () => program(model.index, (+$('preset').value + programs.length - 1) % programs.length)
+$('next').onclick = () => program(model.index, ($('preset').selectedIndex + 1) % programs.length)
 $('save').onclick = () => {
   $('name').value = current().name
+  for (const key of patchTags) tagInput(key).value = current()[key] || ''
   $('saveDialog').returnValue = 'cancel'
   $('saveDialog').showModal()
 }
@@ -84,6 +119,11 @@ $('saveDialog').onclose = () => {
   const mode = $('saveDialog').returnValue
   if (mode !== 'patch' && mode !== 'multi') return
   current().name = $('name').value.trim() || 'User Patch'
+  for (const key of patchTags) {
+    const text = tagInput(key).value.trim()
+    if (text) current()[key] = text
+    else delete current()[key]
+  }
   refresh()
   render()
   const json = serialize(model.parts, model.index, mode === 'multi')
@@ -103,6 +143,7 @@ $('file').onchange = async (e) => {
     const text = await file.text()
     const previous = model.parts
     model.parts = deserialize(text, previous, model.index)
+    if (model.parts.every((part, i) => part !== previous[i])) loadBanks(model.parts)
     model.parts.forEach((p, i) => {
       if (p !== previous[i]) update(i, true)
     })
@@ -273,7 +314,7 @@ function incoming(message) {
   if (!running()) return
   routeMidi(model.parts, message.data, (event) => {
     const { type, index, key, value } = event
-    if (type === 'program') return program(index, value)
+    if (type === 'program') return value < factory.length && program(index, value)
     if (type === 'control' && (key === 'bend' || key === 'mod')) {
       wheels[index][key] = value
       if (index === model.index) $(key).value = value * (key === 'bend' ? 200 : 100)

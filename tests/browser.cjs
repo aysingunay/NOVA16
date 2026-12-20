@@ -127,6 +127,36 @@ async function test() {
     await playing()
     await page.evaluate(() => window.midi([0xbf, 120, 0]))
     await silent()
+    for (let i = 0; i < 2; i++) {
+      Object.assign(parts[i], { bank: 'Midnight', category: 'Pluck', author: 'Example', name: 'Glass' })
+    }
+    await page.setInputFiles('#file', {
+      name: 'collection.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ parts }))
+    })
+    await page.waitForSelector('optgroup[label="Midnight"]', { state: 'attached' })
+    assert.equal(await page.textContent('#bank'), 'Pluck / Example')
+    assert.equal(await page.inputValue('#preset'), '24')
+    await page.evaluate(() => window.midi([0xc0, 25]))
+    assert.equal(await page.inputValue('#preset'), '24')
+    await page.click('#next')
+    assert.equal(await page.inputValue('#preset'), '25')
+    await page.click('#save')
+    assert.equal(await page.inputValue('#author'), 'Example')
+    await page.fill('#author', 'New author')
+    const single = page.waitForEvent('download')
+    await page.click('button[value="patch"]')
+    const patch = JSON.parse(await readFile(await (await single).path(), 'utf8'))
+    assert.equal(patch.author, 'New author')
+    assert.equal(patch.bank, 'Midnight')
+    assert.equal(patch.category, 'Pluck')
+    await page.selectOption('#preset', '0')
+    await page.click('#save')
+    assert.equal(await page.inputValue('#author'), '')
+    await page.click('button[value="cancel"]')
+    await page.setInputFiles('#file', file)
+    await page.waitForSelector('optgroup.imported', { state: 'detached' })
     await page.click('#power')
     await page.waitForFunction(
       () => document.getElementById('power').getAttribute('aria-pressed') === 'false'

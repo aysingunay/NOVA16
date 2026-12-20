@@ -350,8 +350,21 @@ export function part(index, program = 0) {
 }
 export const session = () => Array.from({ length: PART_COUNT }, (_, i) => part(i, i ? 4 : 0))
 
+export const patchTags = ['bank', 'category', 'author']
+
+// Keep the destination mixer, but never carry its attribution to a different sound.
+export function applyPatch(previous, source) {
+  const patch = { ...previous, name: source.name, params: { ...source.params } }
+  for (const key of patchTags) {
+    const text = typeof source[key] === 'string' ? source[key].trim().slice(0, 64) : ''
+    if (text) patch[key] = text
+    else delete patch[key]
+  }
+  return patch
+}
+
 export function serialize(parts, selected, multi) {
-  const data = multi ? { parts } : { name: parts[selected].name, params: parts[selected].params }
+  const data = multi ? { parts } : applyPatch({}, parts[selected])
   return JSON.stringify({ version: VERSION, ...data }, null, 2)
 }
 
@@ -369,7 +382,7 @@ function readPatch(data, previous, legacy = false) {
   }
   const name =
     typeof data.name === 'string' && data.name.trim() ? data.name.trim().slice(0, 64) : 'User Patch'
-  return { ...previous, name, params }
+  return applyPatch(previous, { ...data, name, params })
 }
 
 export function deserialize(text, current, selected) {
