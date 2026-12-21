@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-finish="moonstone">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#1a1c20" />
+    <meta name="theme-color" content="#d9def2" />
     <link rel="icon" href="data:," />
     <title>NOVA16 — Hybrid Synthesizer</title>
     <link rel="stylesheet" href="./src/style.css" />
@@ -44,6 +44,10 @@
       <div class="rail">
         <label class="part-select"><select id="part" aria-label="Selected part"></select></label>
         <nav id="tabs" aria-label="Sound editor"></nav>
+        <select id="finish" aria-label="Panel finish" title="Panel finish">
+          <option value="moonstone">Moonstone</option>
+          <option value="graphite">Graphite</option>
+        </select>
       </div>
       <section id="panels" aria-label="Parameters"></section>
       <div class="transport">

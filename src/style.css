@@ -4,6 +4,7 @@
 :root {
   color-scheme: dark;
   --accent: #ff9547;
+  --trace: #ff974e;
   --steel: #acb3bb;
   --light: #f1f1ee;
   --gap: clamp(8px, 1.15vw, 18px);
@@ -1244,5 +1245,210 @@ dialog input {
   }
   #panels {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Panel finishes share the same geometry and instrument state. */
+#finish {
+  flex: none;
+  font-size: 11px;
+  min-height: 30px;
+  border-radius: 16px;
+}
+@media (max-width: 1220px) {
+  #finish {
+    width: 32px;
+    padding: 0;
+    color: transparent;
+    background: linear-gradient(135deg, #e3e9ff 0 46%, #8175ff 47% 53%, #1e233c 54%);
+    box-shadow:
+      inset 0 0 0 3px #22253a,
+      0 1px 0 #ffffff6b;
+  }
+}
+:root[data-finish='moonstone'] {
+  --accent: #5037bb;
+  --trace: #65ffce;
+  --steel: #444c6a;
+  --light: #1a203c;
+  --alloy: #b1b9d6;
+  background: #11162a;
+}
+[data-finish='moonstone'] {
+  main {
+    background: linear-gradient(115deg, #f3f3fc, #c8cce8 44%, #e1e7f6 78%, #bec8e7);
+    border-color: #a9aed6;
+    box-shadow:
+      inset 0 3px 0 #ffffffb0,
+      inset 0 -3px 0 #7b84b3;
+  }
+  .brand svg,
+  .brand span {
+    --accent: #5641c1;
+  }
+  .display,
+  .wave,
+  .rail,
+  .keybed,
+  dialog,
+  button,
+  select {
+    --accent: var(--trace);
+    --light: #f3f5ff;
+    --steel: #c4cce7;
+    color: var(--light);
+  }
+  button,
+  select {
+    border-color: #15192f;
+  }
+  button {
+    background: linear-gradient(#354263, #1a203a);
+    box-shadow:
+      inset 0 1px 0 #ffffff40,
+      0 1px 2px #17123f55;
+  }
+  button:hover,
+  select:hover,
+  button[aria-pressed='true'] {
+    color: var(--accent);
+  }
+  button[aria-pressed='true'] {
+    background: #10172b;
+  }
+  select,
+  option,
+  optgroup,
+  .wave select,
+  dialog,
+  dialog input {
+    background-color: #181f39;
+  }
+  .rail {
+    background: linear-gradient(100deg, #171c34, #2e3453 70%, #171d35);
+    box-shadow:
+      0 1px 1px white,
+      inset 0 1px 5px #0f122699;
+  }
+  .display,
+  .wave {
+    background-color: #08172a;
+    border-color: #070d22;
+    box-shadow:
+      inset 0 3px 8px #07091bd9,
+      0 1px 1px white,
+      0 -1px 2px #6d7197;
+  }
+  .display button,
+  .wave select,
+  nav button {
+    background: transparent;
+    box-shadow: none;
+  }
+  nav button[aria-pressed='true'] {
+    color: var(--trace);
+    background: linear-gradient(transparent, #65ffce13);
+    box-shadow: inset 0 -3px var(--trace);
+  }
+  .panel {
+    border-color: #9fa8c7;
+    background: linear-gradient(155deg, #f2f5ff, #dbe0f3 52%, #c7d0ed);
+    box-shadow:
+      inset 0 1px 1px white,
+      0 2px 4px #29356923;
+  }
+  h2::before {
+    background: #9faaca;
+    border-color: #57648c;
+  }
+  .lit h2::before {
+    background: #6953ee;
+    box-shadow:
+      inset 0 1px 1px #edebff,
+      0 0 6px #6953ee70;
+  }
+  .label,
+  #octave,
+  #status,
+  footer {
+    color: #333d61;
+  }
+  .value {
+    color: #443097;
+    font-weight: bold;
+  }
+  .wave .label,
+  .wave .value {
+    color: var(--trace);
+  }
+  .dial {
+    background: conic-gradient(
+      from 225deg,
+      #6650dc var(--angle),
+      #9faaca var(--angle) 270deg,
+      transparent 270deg
+    );
+  }
+  .wave .dial {
+    background: conic-gradient(
+      from 225deg,
+      var(--trace) var(--angle),
+      #3b4567 var(--angle) 270deg,
+      transparent 270deg
+    );
+  }
+  .dial::before {
+    background: repeating-conic-gradient(from 225deg, #5a6382 0 1.7deg, transparent 1.7deg 15deg);
+  }
+  .cap {
+    background: linear-gradient(165deg, #667197, #1b223e 57%, #0f1426);
+    border-color: #0a0d1e;
+    box-shadow:
+      0 3px 5px #10153266,
+      inset 0 1px 0 #ffffff75,
+      inset 0 -3px 1px #10152c;
+  }
+  .cap::before {
+    background: linear-gradient(155deg, #394561, #161b31);
+  }
+  .cap::after {
+    background: var(--trace);
+  }
+  #power {
+    background: linear-gradient(#303955, #11162b);
+    color: var(--trace);
+  }
+  #power[aria-pressed='true'] {
+    color: #102630;
+    background: linear-gradient(#83ffde, #3debb9);
+    box-shadow: 0 0 14px #36ffb7a6;
+  }
+  .transport {
+    border-color: var(--alloy);
+  }
+  #tempo {
+    background: #11182c;
+    color: var(--trace);
+  }
+  .keybed {
+    background: #151931;
+    box-shadow:
+      inset 0 3px 6px #070b17,
+      0 1px 0 white;
+  }
+  .key.black {
+    background: linear-gradient(#070b18, #1f2640 82%, #383f5c 92%, #090e1d 95%);
+  }
+  .key.playing {
+    background: linear-gradient(#24bca1, #82ffda);
+    box-shadow:
+      inset 0 3px 6px #071f263b,
+      0 2px 0 #2c8881;
+    color: #052f36;
+  }
+  .key.black.playing {
+    background: linear-gradient(#6956e2, #c8c0ff);
+    box-shadow: 0 2px 0 #4334ab;
+    color: #181333;
   }
 }

@@ -49,6 +49,17 @@ async function test() {
     })
     await page.goto('http://127.0.0.1:' + server.address().port)
     await page.waitForSelector('.panel')
+    const finish = page.getByLabel('Panel finish')
+    const trace = () => page.locator('#scope').evaluate((canvas) => canvas.getContext('2d').strokeStyle)
+    assert.equal(await finish.inputValue(), 'moonstone')
+    const mint = await trace()
+    await finish.selectOption('graphite')
+    assert.notEqual(await trace(), mint)
+    await page.reload()
+    await page.waitForSelector('.panel')
+    assert.equal(await finish.inputValue(), 'graphite')
+    await finish.selectOption('moonstone')
+    assert.equal(await trace(), mint)
     const tab = (name) => page.locator('#tabs').getByText(name, { exact: true }).click()
     for (const [width, height] of [
       [1440, 900],

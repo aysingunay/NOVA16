@@ -20,6 +20,8 @@ No build step or runtime package installation is required. Direct file URLs lack
 
 Try [AG Solstice II](http://localhost:3000/?program=D001) for a layered trance pluck or [AG Felt](http://localhost:3000/?program=D004) for a struck string. Click near the front edge of a key for a brighter attack and drag up while holding a note for key pressure.
 
+The **Panel finish** selector at the right of the editor tabs switches between Moonstone and the original Graphite finish. On smaller screens, tap the circular swatch. NOVA16 stores this preference locally when browser storage is available. The finish has no effect on audio or patch files.
+
 ## Instrument
 
 - Four primary oscillators with virtual analog, Hypersaw, wavetable and FM engines, plus two sub-oscillators, noise and ring modulation

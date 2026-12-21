@@ -4,6 +4,7 @@
 
 ### Added
 
+- Moonstone panel finish with indigo controls and mint displays, plus a panel selector that retains the original Graphite finish
 - A modular stereo AudioWorklet engine with four main oscillators, two subs, noise, ring modulation, virtual analog waveforms, Hypersaw, wavetable morphing and FM
 - Four multimode resonant filters, eight envelopes, eight LFOs, 16 macros and 64 modulation slots per patch
 - A per-part rack with saturation, shelving EQ, chorus, cross-feedback delay, reverb and compression

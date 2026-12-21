@@ -54,6 +54,7 @@ export function editor(model) {
 
   // Render the oscillator's actual shape at a reference pitch and phase.
   function drawWaves() {
+    const trace = getComputedStyle(root).getPropertyValue('--trace').trim()
     const p = values()
     for (let i = 1; i <= 6; i++) {
       const osc = configureOscillator(p, i)
@@ -64,7 +65,7 @@ export function editor(model) {
         { width: w, height: h } = canvas
       ctx.clearRect(0, 0, w, h)
       ctx.lineWidth = 3
-      ctx.strokeStyle = active ? '#ff9d4c' : '#96a1aa'
+      ctx.strokeStyle = active ? trace : '#96a1aa'
       ctx.beginPath()
       const scale = osc.type === 1 ? 0.25 : 0.36
       for (let x = 0; x < w; x++) {

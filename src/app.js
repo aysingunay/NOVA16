@@ -10,7 +10,29 @@ const current = () => model.parts[model.index]
 const status = (text) => {
   $('status').textContent = text
 }
-const { start, send, running } = audio(model, status)
+const finish = $('finish')
+function applyFinish() {
+  document.documentElement.dataset.finish = finish.value
+  document.querySelector('meta[name="theme-color"]').content =
+    finish.value === 'moonstone' ? '#d9def2' : '#1a1c20'
+}
+try {
+  if (localStorage.getItem('nova16.finish') === 'graphite') finish.value = 'graphite'
+} catch {
+  // Storage may be disabled in private or embedded sessions.
+}
+applyFinish()
+const { start, send, running, refreshScope } = audio(model, status)
+finish.onchange = () => {
+  applyFinish()
+  refreshScope()
+  render()
+  try {
+    localStorage.setItem('nova16.finish', finish.value)
+  } catch {
+    // The current session still uses the selected finish.
+  }
+}
 const voices = new Map(),
   midiNotes = new Set()
 const wheels = model.parts.map(() => ({ bend: 0, mod: 0 }))

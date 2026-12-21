@@ -20,7 +20,6 @@ export function audio(model, status) {
   function draw() {
     const { width, height } = canvas
     ctx.clearRect(0, 0, width, height)
-    ctx.strokeStyle = '#ff974e'
     ctx.lineWidth = 2
     ctx.beginPath()
     if (analyser && context.state === 'running') {
@@ -40,6 +39,7 @@ export function audio(model, status) {
     ctx.stroke()
   }
   function refresh() {
+    ctx.strokeStyle = getComputedStyle(canvas).getPropertyValue('--trace').trim()
     cancelAnimationFrame(frame)
     draw()
   }
@@ -48,7 +48,7 @@ export function audio(model, status) {
     $('view').querySelector('small').textContent = spectrum ? 'Spectrum' : 'Waveform'
     refresh()
   }
-  draw()
+  refresh()
 
   async function start() {
     if (running()) return true
@@ -103,5 +103,5 @@ export function audio(model, status) {
   function running() {
     return context?.state === 'running' && !!processor
   }
-  return { send, start, running }
+  return { send, start, running, refreshScope: refresh }
 }
