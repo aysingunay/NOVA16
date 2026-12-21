@@ -18,12 +18,15 @@ Open [localhost:3000](http://localhost:3000) in a browser with Web Audio and Aud
 
 No build step or runtime package installation is required. Direct file URLs lack the secure context and module loading required by the new engine. The [standalone Polar instrument](legacy/index.html) remains available, unchanged from `v0.2-polar` at `4552ef8`.
 
+Try [AG Solstice II](http://localhost:3000/?program=D001) for a layered trance pluck or [AG Felt](http://localhost:3000/?program=D004) for a struck string. Click near the front edge of a key for a brighter attack and drag up while holding a note for key pressure.
+
 ## Instrument
 
 - Four primary oscillators with virtual analog, Hypersaw, wavetable and FM engines, plus two sub-oscillators, noise and ring modulation
 - Up to 32 unison lanes per primary oscillator, four serial resonant filters, eight envelopes, eight LFOs, 16 macros and 64 modulation slots per patch
 - Independent arpeggiators, saturation, shelving EQ, chorus, stereo delay, reverb and compression for each part
-- Three banks of eight factory programs, JSON patch and performance files, and optional Web MIDI input
+- An optional velocity-sensitive string resonator, MIDI polyphonic key pressure and per-key touch gestures
+- Four banks of eight factory programs, JSON patch and performance files, and optional Web MIDI input
 
 Read the [player guide](docs/guide.md) for patch recipes and MIDI controls. The [technical reference](docs/architecture.md) covers DSP, scheduling and file formats. See the [release notes](CHANGELOG.md) and [validation plan](docs/validation.md) before using the candidate in a live set.
 

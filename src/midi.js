@@ -12,6 +12,9 @@ export function routeMidi(parts, data, send) {
       case 0x90:
         send({ type: 'note', index, key, value: command === 0x80 ? 0 : raw / 127, midi: true })
         break
+      case 0xa0:
+        if (raw <= 127) send({ type: 'keyPressure', index, key, value: raw / 127 })
+        break
       case 0xb0:
         switch (key) {
           case 1:

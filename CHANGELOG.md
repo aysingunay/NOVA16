@@ -8,7 +8,9 @@
 - Four multimode resonant filters, eight envelopes, eight LFOs, 16 macros and 64 modulation slots per patch
 - A per-part rack with saturation, shelving EQ, chorus, cross-feedback delay, reverb and compression
 - Sixteen independent parts, audio-clock arpeggiators, Web MIDI input, channel layering, and whole-performance JSON files
-- Twenty-four factory programs in the Polar, Voltage and Digital banks
+- Thirty-two factory programs across Polar, Voltage, Digital and AG Signature, with direct selection through a query such as `?program=D001`
+- An optional 16-mode string resonator with strike position, stiffness, damping and velocity-sensitive excitation
+- Polyphonic key pressure from MIDI or vertical gestures, with source-key tracking across arpeggiator octaves
 - Optional author, category and bank tags for individual sounds and performances, with imported banks available from the preset menu
 - A responsive editor, live waveform and spectrum views, offline rendering, automated tests, throughput benchmarks and a listening example
 

@@ -3,13 +3,32 @@
 ## First session
 
 1. Start the local server described in the [README](../README.md). Lower the master level before enabling audio.
-2. Click the program name and select **A001 · Sunrise Lead**. The arrows step through the 24 programs. **Demo** starts or stops a short melody on the selected part.
+2. Click the program name and select **A001 · Sunrise Lead**. The arrows step through the 32 programs. **Demo** starts or stops a short melody on the selected part.
 3. Play the keys with a pointer or touch. On a computer keyboard, `A W S E D F T G Y H U J K O L P ;` plays consecutive semitones starting at C4. The octave buttons move both keyboards from two octaves below to three above their initial range.
 4. Drag a dial up or right to increase its value. Hold Shift while dragging for fine control. With a dial focused, use the arrows for single steps, Page Up or Page Down for larger steps and Home or End for the limits. The wheel steps a dial and double-click restores its default.
 5. Use **Hold** to latch local notes. Turn it off to release latched notes. **All notes off** or Escape cancels the demo, clears held keys and effect tails across all parts, and resets performance controllers. Leaving the window also clears notes.
 6. Click the top display trace to alternate between waveform and spectrum. Short displays prioritize the keys and editor. Scroll inside the parameter area and swipe the tab row to reveal additional pages.
 
 The top **Master** changes the entire output. **Voice → Volume** belongs to a program. **Multi → Gain** trims that program within a performance. Settings live in memory until you save a file.
+
+## Playing AG Signature
+
+Select bank D from the program menu. Append `?program=D001` to the instrument URL to start on a specific factory program. The default remains A001. New patches that use the string layer need a build that includes **Filters → String body**.
+
+On the on-screen keyboard, strike close to the back of a key for a soft note and near its front for a stronger one. The vertical position maps to velocity from 30% to 100% across each individual key. The computer keyboard uses 90%. MIDI note velocity retains the full 1–127 range. Drag a held key upwards by up to 64 CSS pixels to send **Key Pressure**. Try brightening only the top note of a held chord. Return to the starting position to remove the pressure.
+
+| Program | What to try |
+| --- | --- |
+| D001 · AG Solstice II | Alternate soft and accented sixteenths at 140 BPM. Raise Macro 3 to add more upper octave. |
+| D002 · AG Glasswing | Hold a high note and lower Stiffness to hear the glassy partials move closer to integer harmonics. |
+| D003 · AG Night Train | Play short, syncopated octave figures. Turn down the sub for a lighter low end. |
+| D004 · AG Felt | Play a broken chord with sustain. Vary velocity to bring out the hammer attack. |
+| D005 · AG Copper | Increase pressure on one sustained key to add FM sidebands. |
+| D006 · AG Halo Drift | Sustain a chord and use Macro 3 to move the upper wavetable layer. |
+| D007 · AG Tidal Bloom | Strike chords together at 128 BPM. LFO 3 pulses at 2.13 Hz from each note onset and runs independently of the transport. |
+| D008 · AG Zenith Lead | Hold a melody note, then increase key pressure to lift the upper octave. |
+
+**Filters → String body** adds a tuned center layer before the filter chain. Set Level to zero to remove it. Decay controls the time in seconds for the fundamental to fall by 60 dB before the amplitude envelope. Damping makes higher modes die away faster. Under **Excitation**, Position moves the strike point from near the end towards the center. At 50% the even modes disappear. Hardness increases upper partials. Sensitivity sets how strongly velocity changes their balance and the energy of the strike. Stiffness stretches upper frequencies. The main amplitude envelope still controls note release.
 
 ## Sound design
 
@@ -50,12 +69,13 @@ Enable **MIDI** and grant browser permission to listen to connected inputs. Enab
 | --- | --- |
 | Note On, Note Off | MIDI keys 0–127 and velocity. Velocity zero releases the key. |
 | Pitch bend | 14-bit bend over ±2 semitones, also a matrix source |
-| Channel pressure | Pressure matrix source |
+| Channel pressure | Pressure matrix source, shared across the part |
+| Polyphonic key pressure | Key Pressure matrix source for each held note, including its arpeggiated octaves |
 | CC 1 | Modulation wheel |
 | CC 7, CC 10 | Performance volume and pan |
 | CC 64 | Sustain at values 64–127 |
 | CC 120, CC 123 | Immediately silence the part and clear tails |
-| Program Change 0–23 | A001–A008, B001–B008 and C001–C008 in order |
+| Program Change 0–31 | A001–A008, B001–B008, C001–C008 and D001–D008 in order |
 
 ## Saving and migration
 

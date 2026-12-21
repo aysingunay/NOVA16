@@ -12,6 +12,7 @@ User input / MIDI → app.js → message port → worklet.js → Engine
                           │    ┌────────── one voice ─────────┐  │
                           │    │ OSC 1 × OSC 2 / sum          │  │
                           │    │ + OSC 3–4 + Sub 1–2 + noise  │  │
+                          │    │ + optional string body      │  │
                           │    │ → Filter 1 → 2 → 3 → 4       │  │
                           │    │ → ADSR, width and pan        │  │
                           │    └──────────────────────────────┘  │
@@ -24,6 +25,8 @@ User input / MIDI → app.js → message port → worklet.js → Engine
 | File | Responsibility |
 | --- | --- |
 | `src/parameters.js` | Control ranges, menu values, defaults and modulation indices |
+| `src/signature.js` | AG Signature program definitions |
+| `src/dsp/resonator.js` | Velocity-sensitive modal string model |
 | `src/presets.js` | Program bank, session state, validation and migration |
 | `src/app.js`, `src/midi.js` | Local key ownership, MIDI input, patch selection and import/export |
 | `src/editor.js`, `src/controls.js` | Editor pages, keyboard-accessible dials and oscillator plots |
@@ -43,6 +46,7 @@ The worklet receives compiled snapshots through structured cloning. `preparePart
 | Port event | Fields beyond type | Action |
 | --- | --- | --- |
 | note | index, key, value, midi | Press or release a local or MIDI key |
+| keyPressure | index, key, value | Apply normalized pressure to one held source key |
 | control | index, key, value | Set bend, mod, pressure, volume, pan or sustain |
 | update | index, state, replace | Install a compiled part snapshot |
 | master | value | Set a normalized global gain |
@@ -51,7 +55,7 @@ The worklet receives compiled snapshots through structured cloning. `preparePart
 
 Each render call processes at most 32 frames between modulation updates. An arpeggiator boundary can shorten the block further. Phase accumulation, filter integration, effect delays and gain interpolation run per sample. Voice, filter, scratch and delay storage are allocated up front. The render loop reuses typed arrays. Unused oscillators, inactive routes and silent effects are skipped. A held silent voice remains eligible for live edits.
 
-The shared pool holds 32 note voices and a budget of 256 active oscillator lanes. One enabled sub costs one lane. A primary costs its unison count, including when a route can raise its level from zero. A voice with four 32-way stacks and both subs costs 130 lanes. When either budget is exhausted, released voices are stolen first, then the oldest active voices. Stolen contributions decay briefly before effects. The budget applies to all parts together and is rechecked when editing a patch.
+The shared pool holds 32 note voices and a budget of 256 active oscillator lanes. One enabled sub costs one lane. A primary costs its unison count, including when a route can raise its level from zero. A voice with four 32-way stacks and both subs costs 130 lanes. The optional string body reserves four additional lanes per voice while enabled. When either budget is exhausted, released voices are stolen first, then the oldest active voices. Stolen contributions decay briefly before effects. The budget applies to all parts together and is rechecked when editing a patch.
 
 ## Oscillators and filters
 
@@ -64,9 +68,21 @@ Pitch is referenced to MIDI note 69 at 440 Hz. Note, oscillator pitch, part shif
 
 These techniques reduce aliasing. Nonlinear drive, ring modulation, FM and aggressive high-frequency modulation can still produce folded energy.
 
+## String resonance
+
+`body` defaults to zero, preserving the original signal path. At a positive level a bank of 16 damped complex oscillators adds a centered signal before the serial filters. Each mode follows the voice pitch, including global pitch modulation and bend. Oscillator-specific tuning affects the separate oscillator layers. The excitation models an instantaneous strike. There is no sampled piano, soundboard coupling or sympathetic resonance across keys.
+
+For harmonic index h starting at 1, define B = 0.0012 × (stiffness / 100)². The mode frequency is f₀ × h × √((1 + Bh²) / (1 + B)). This keeps the fundamental in tune. The per-sample radius is 0.001 raised to the power (1 + 0.002 × loss × (h² − 1)) / (sampleRate × ringtime). The oscillator rotates and decays once per sample. Rotations are cached while pitch stays fixed. Modes taper from 0.42 to 0.48 times the sample rate. A mode returning from above that limit enters with its aged amplitude and a short gain ramp.
+
+The strike weight at position p is sin(πhp) / h^slope. The slope ranges from 2.2 to 0.65 as effective hardness increases. Lower velocities soften the strike according to Sensitivity. Weights are normalized by their root sum of squares before the level, touch attenuation and high-frequency taper. The shared amplitude envelope limits every mode. Releasing a key still respects the pedal and voice allocation rules.
+
 ## Modulation
 
 Envelope 1 controls the voice lifetime and amplitude. Envelope 2 drives bipolar filter amounts. Attack, decay and release use a curve exponent of 2^(curve/50). Release starts at the current envelope level, including when interrupted during attack. Velocity sensitivity scales each envelope independently. All eight LFOs have key-relative phase, rate, depth, delay and smoothing. Sample and hold uses a seeded generator. LFO 1 also drives filter 1 directly, with the wheel added to its depth.
+
+MIDI polyphonic pressure (0xA0) and upward pointer travel feed Key Pressure. Each part stores pressure by source key. Each voice smooths it with an 8 ms time constant when routed. An arp step retains its source key even when transposed up an octave. Release tails tend to zero pressure. Retrigger, final release and panic clear stored values. Channel pressure (0xD0) remains a separate part-wide source. Two devices on the same channel and key share the key state.
+
+The compiler records active destinations. Voices refresh macros when they start or receive a new patch, then skip empty matrices and clamp only routed destinations.
 
 A route multiplies its source by a bipolar percentage. Contributions add at each destination, then clamp to ±1. Envelopes, velocity, wheel, pressure and macros are unipolar. LFOs and pitch bend are bipolar. Key tracking is relative to C4. The source and target families are declared in `parameters.js`.
 

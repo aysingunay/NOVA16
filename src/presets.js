@@ -1,3 +1,4 @@
+import { signature } from './signature.js'
 import { defaults, PART_COUNT, schema, normalize, mixControls, VERSION } from './parameters.js'
 
 // Preserve the original bank and derive every program from a clean patch.
@@ -342,11 +343,20 @@ const programs = [
   }
 ]
 
-export const banks = ['Polar', 'Voltage', 'Digital']
-export const factory = programs.map(({ name, ...values }) => ({ name, params: { ...defaults, ...values } }))
+export const banks = ['Polar', 'Voltage', 'Digital', 'AG Signature']
+export const factory = [
+  ...programs.map(({ name, ...values }) => ({ name, params: { ...defaults, ...values } })),
+  ...signature.map(({ name, category, ...values }) => ({
+    name,
+    category,
+    bank: 'AG Signature',
+    author: 'Aysin Gunay',
+    params: { ...defaults, ...values }
+  }))
+]
 export function part(index, program = 0) {
-  const { name, params } = factory[program]
-  return { name, params: { ...params }, channel: index + 1, gain: 100, pan: 0, shift: 0, mute: false }
+  const { params, ...metadata } = factory[program]
+  return { ...metadata, params: { ...params }, channel: index + 1, gain: 100, pan: 0, shift: 0, mute: false }
 }
 export const session = () => Array.from({ length: PART_COUNT }, (_, i) => part(i, i ? 4 : 0))
 

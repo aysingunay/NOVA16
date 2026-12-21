@@ -42,10 +42,12 @@ export function compile(p) {
   return {
     p: params,
     routes,
+    destinations: [...new Set(routes.map((r) => r.dest))],
     env,
     lfo,
     oscillators,
-    lanes,
+    lanes: lanes + (p.body ? 4 : 0),
+    keyPressure: enabled.has(sourceIndex.keyPressure),
     filters: indexed(p, 'ftype cutoff res drive envamt keytrack', 4),
     macros: numbers(16).map((i) => p['macro' + i] / 100)
   }
@@ -88,6 +90,7 @@ export class Modulators {
     this.released = -1
     this.phases.fill(0)
     this.values.fill(0)
+    this.patch = null
     for (let i = 0; i < 8; i++) this.randomValues[i] = this.random()
     this.values[sourceIndex.velocity] = velocity
     this.values[sourceIndex.keyTrack] = (note - 60) / 60
@@ -125,14 +128,22 @@ export class Modulators {
     v[sourceIndex.wheel] = controls.mod
     v[sourceIndex.pressure] = controls.pressure
     v[sourceIndex.bend] = controls.bend
-    for (let i = 0; i < 16; i++) v[sourceIndex.macro + i] = patch.macros[i]
     const a = this.amounts
+    if (patch !== this.patch) {
+      this.patch = patch
+      v.set(patch.macros, sourceIndex.macro)
+      a.fill(0)
+    }
+    if (!patch.routes.length) return a
     a.fill(0)
     for (let i = 0; i < patch.routes.length; i++) {
       const r = patch.routes[i]
       a[r.dest] += v[r.source] * r.gain
     }
-    for (let i = 1; i < a.length; i++) a[i] = clamp(a[i], -1, 1)
+    for (let i = 0; i < patch.destinations.length; i++) {
+      const dest = patch.destinations[i]
+      a[dest] = clamp(a[dest], -1, 1)
+    }
     return a
   }
 }

@@ -1,13 +1,13 @@
 # Validation report · 1.0.0-rc.1
 
-The reference checkout started at `4552ef8` on `v0.2-polar`. Code revision `9dc8647` was exercised on Linux with Node.js 24.22.3, Playwright 1.61.1 and headless Chromium 156.0.8078.79.
+The reference checkout started at `4552ef8` on `v0.2-polar`. The AG Signature revision was exercised on Linux with Node.js 24.22.3, Playwright 1.61.1 and headless Chromium 156.0.8078.79.
 
 ## Automated checks
 
 | Command | Local result |
 | --- | --- |
-| `npm test` | 18 tests passed, including preset rendering at 44.1, 48 and 96 kHz across the bank, frequency checks, folded harmonics, FM sidebands, filters, the full matrix, note lifecycle, voice allocation, timing, effects and JSON compatibility |
-| `CHROMIUM=/usr/bin/chromium npm run test:browser` | All seven editor pages passed horizontal overflow checks at eight viewport sizes. The test observed real AudioWorklet output, silence after panic, local keys, Hold, demo cancellation, spectrum selection, live edits, save/load, program change and simulated channel 16 MIDI |
+| `npm test` | 27 tests passed, including preset rendering at 44.1, 48 and 96 kHz across the bank, frequency checks, folded harmonics, FM sidebands, filters, the full matrix, note lifecycle, voice allocation, timing, effects, JSON compatibility, modal tuning, velocity response, high-frequency limits, damping, polyphonic pressure and macro reuse |
+| `CHROMIUM=/usr/bin/chromium npm run test:browser` | All seven editor pages passed horizontal overflow checks at eight viewport sizes. The test observed real AudioWorklet output, silence after panic, local keys, Hold, demo cancellation, spectrum selection, live edits, save/load, program change and simulated channel 16 MIDI, key pressure, pointer velocity and program links |
 | `node scripts/audition.js` | 20 seconds, 48 kHz stereo, signed 16-bit PCM. Two renders matched byte for byte. Peak after export normalization was −0.8 dBFS |
 | `git diff --check -C --find-copies-harder v0.2-polar...HEAD` | No whitespace errors with copy detection. The unmodified Polar archive retains its original whitespace. |
 
@@ -21,16 +21,20 @@ The listening example starts with FM electric piano, introduces a moving wavetab
 
 | Workload | Median | Slowest trial |
 | --- | ---: | ---: |
-| Sunrise Lead, eight keys | 63.3 | 73.2 |
-| Prism, 16 keys | 113.4 | 141.0 |
-| 16 different parts, one held key each | 276.1 | 322.8 |
-| 32 requests at 32-way unison, capped at 256 lanes | 111.2 | 124.4 |
+| Sunrise Lead, eight keys | 54.7 | 61.5 |
+| Prism, 16 keys | 98.6 | 102.5 |
+| 16 different parts, one held key each | 229.6 | 259.7 |
+| 32 requests at 32-way unison, capped at 256 lanes | 96.8 | 115.2 |
+| AG Solstice II, eight keys with repeated strikes | 152.4 | 159.6 |
+| AG Felt, 16 keys with repeated strikes | 154.9 | 166.9 |
+
+Each AG case re-strikes one key every 20 buffers, including voice releases and initial excitation. In a separate comparison with `445ca97`, the 24 previous programs produced identical Float32 samples for a 540-block two-note sequence with pitch bend, channel pressure and releases per program. Sample rates rotated through 44.1, 48 and 96 kHz. Other articulations and live edits need further coverage.
 
 These offline timings depend on host load, JIT compilation and processor speed. They exclude browser scheduling and device I/O. The slowest one-second trial cannot establish a worst-case audio callback deadline. At 48 kHz a 128-frame callback has about 2.67 ms. Use a performance trace and an audio recording to check underruns on each target device.
 
 ## Checks before a production release
 
-- [ ] Audition all 24 programs on speakers and headphones. Review timbre, level matching, stereo collapse, voice stealing, patch switches, fast parameter edits and long reverb tails.
+- [ ] Audition all 32 programs on speakers and headphones. Review timbre, level matching, stereo collapse, voice stealing, patch switches, fast parameter edits and long reverb tails.
 - [ ] Record a sustained 16-part performance on desktop and mobile hardware. Monitor audio deadlines, memory growth, thermal throttling and dropouts at device-native sample rates.
 - [ ] Test additional browser engines, physical touch input, orientation changes, interrupted audio sessions and background/foreground recovery.
 - [ ] Verify physical MIDI channel layers, sustain, bend, pressure, hot-plug, permission denial and reconnect behavior.

@@ -17,6 +17,7 @@ class Part {
   local = new Map()
   midi = new Map()
   sustained = new Set()
+  pressure = new Float32Array(128)
   controls = neutral()
   running = false
   tailL = 0
@@ -42,6 +43,7 @@ class Part {
     this.local.clear()
     this.midi.clear()
     this.sustained.clear()
+    this.pressure.fill(0)
     this.controls = neutral()
     this.arp.reset()
     this.lastNote = null
@@ -155,9 +157,9 @@ export class Engine {
       free = victim
     }
   }
-  trigger(part, note, velocity, arp) {
+  trigger(part, note, velocity, arp, sourceKey = note) {
     const voice = this.reserve(Math.max(1, part.patch.lanes))
-    voice.start(part, note, velocity, ++this.serial, arp)
+    voice.start(part, note, velocity, ++this.serial, arp, sourceKey)
     part.running = true
   }
   stopArp(part) {
@@ -172,6 +174,7 @@ export class Engine {
     const keys = midi ? part.midi : part.local
     const p = part.patch.p
     if (velocity > 0) {
+      part.pressure[key] = 0
       keys.set(key, velocity)
       if (midi) part.sustained.delete(key)
       part.held.set(key, velocity)
@@ -188,6 +191,7 @@ export class Engine {
   unhold(part, key) {
     if (part.local.has(key) || part.midi.has(key) || part.sustained.has(key)) return
     part.held.delete(key)
+    part.pressure[key] = 0
     if (part.patch.p.arpmode === 'Off') this.releaseKey(part, key)
     else {
       part.arp.rebuild(part.held, part.patch.p)
@@ -214,6 +218,11 @@ export class Engine {
       case 'note':
         this.note(index, key, value, event.midi)
         break
+      case 'keyPressure': {
+        const part = this.parts[index]
+        if (part.held.has(key)) part.pressure[key] = clamp(value)
+        break
+      }
       case 'control':
         this.control(index, key, value)
         break

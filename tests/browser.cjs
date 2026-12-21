@@ -5,7 +5,7 @@ const { readFile } = require('node:fs/promises')
 const { join } = require('node:path')
 
 const server = createServer(async (req, res) => {
-  const file = req.url === '/' ? 'index.html' : req.url.slice(1)
+  const file = req.url.split('?')[0].slice(1) || 'index.html'
   if (!/^(index\.html|src\/(dsp\/)?\w+\.(css|js))$/.test(file)) return res.writeHead(404).end()
   const data = await readFile(join(__dirname, '..', file))
   const type = { html: 'text/html', css: 'text/css', js: 'text/javascript' }[file.split('.').pop()]
@@ -36,6 +36,12 @@ async function test() {
           return Math.max(...samples.map(Math.abs))
         }
         return analyser
+      }
+      window.performanceEvents = []
+      const post = MessagePort.prototype.postMessage
+      MessagePort.prototype.postMessage = function (message, ...args) {
+        if (message.type === 'note' || message.type === 'keyPressure') window.performanceEvents.push(message)
+        return post.call(this, message, ...args)
       }
       const device = {}
       navigator.requestMIDIAccess = async () => ({ inputs: new Map([['test', device]]) })
@@ -137,11 +143,11 @@ async function test() {
     })
     await page.waitForSelector('optgroup[label="Midnight"]', { state: 'attached' })
     assert.equal(await page.textContent('#bank'), 'Pluck / Example')
-    assert.equal(await page.inputValue('#preset'), '24')
-    await page.evaluate(() => window.midi([0xc0, 25]))
-    assert.equal(await page.inputValue('#preset'), '24')
+    assert.equal(await page.inputValue('#preset'), '32')
+    await page.evaluate(() => window.midi([0xc0, 33]))
+    assert.equal(await page.inputValue('#preset'), '32')
     await page.click('#next')
-    assert.equal(await page.inputValue('#preset'), '25')
+    assert.equal(await page.inputValue('#preset'), '33')
     await page.click('#save')
     assert.equal(await page.inputValue('#author'), 'Example')
     await page.fill('#author', 'New author')
@@ -157,10 +163,33 @@ async function test() {
     await page.click('button[value="cancel"]')
     await page.setInputFiles('#file', file)
     await page.waitForSelector('optgroup.imported', { state: 'detached' })
+    await page.evaluate(() => window.midi([0xc0, 24]))
+    assert.equal(await page.textContent('#patchName'), 'AG Solstice II')
+    await tab('Filters')
+    await page.getByRole('slider', { name: 'String body Level' }).press('ArrowUp')
+    await page.evaluate(() => window.midi([0x90, 60, 80]))
+    await playing()
+    await page.evaluate(() => window.midi([0xa0, 60, 93]))
+    await page.click('#panic')
+    const rect = await page.locator('#key60').boundingBox()
+    const x = rect.x + rect.width / 2
+    await page.mouse.click(x, rect.y + 0.14 * rect.height)
+    await page.mouse.move(x, rect.y + 0.93 * rect.height)
+    await page.mouse.down()
+    await playing()
+    await page.mouse.move(x, rect.y + 0.93 * rect.height - 64)
+    await page.mouse.up()
+    const events = await page.evaluate(() => window.performanceEvents)
+    const attacks = events.filter((e) => e.type === 'note' && !e.midi && e.value > 0).slice(-2)
+    assert.ok(attacks[1].value - attacks[0].value > 0.45)
+    assert.ok(events.some((e) => e.type === 'keyPressure' && e.value === 93 / 127))
+    assert.ok(events.some((e) => e.type === 'keyPressure' && e.value > 0.98))
     await page.click('#power')
     await page.waitForFunction(
       () => document.getElementById('power').getAttribute('aria-pressed') === 'false'
     )
+    await page.goto('http://127.0.0.1:' + server.address().port + '/index.html?program=D004')
+    await page.waitForFunction(() => document.getElementById('patchName').textContent === 'AG Felt')
     assert.deepEqual(errors, [])
     console.log('AudioWorklet, keyboard, transport, patch round trip and MIDI passed')
   } finally {

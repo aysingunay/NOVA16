@@ -2,6 +2,7 @@ const beats = { '1/4': 1, '1/8': 0.5, '1/8T': 1 / 3, '1/16': 0.25, '1/16T': 1 / 
 
 export class Arpeggiator {
   notes = new Uint8Array(128 * 4)
+  keys = new Uint8Array(128 * 4)
   velocities = new Float32Array(128 * 4)
 
   constructor() {
@@ -23,6 +24,7 @@ export class Arpeggiator {
       for (let o = 0; o < p.arpoct; o++)
         for (const key of keys) {
           if (key + 12 * o > 127) continue
+          this.keys[n] = key
           this.notes[n] = key + 12 * o
           this.velocities[n++] = held.get(key)
         }
@@ -55,7 +57,7 @@ export class Arpeggiator {
           i = Math.floor((this.seed / 4294967296) * n)
           break
       }
-      engine.trigger(part, this.notes[i], this.velocities[i], true)
+      engine.trigger(part, this.notes[i], this.velocities[i], true, this.keys[i])
       const frames =
         ((engine.rate * 60) / p.bpm) * beats[p.division] * (1 + this.parity * p.swing * 0.005) + this.error
       this.untilStep = Math.round(frames)

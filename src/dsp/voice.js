@@ -1,5 +1,6 @@
 import { cutoffHz, targetIndex, sourceIndex } from '../parameters.js'
 import { Oscillator, clamp } from './oscillator.js'
+import { Resonator } from './resonator.js'
 import { Modulators } from './modulation.js'
 
 export const QUANTUM = 32
@@ -57,6 +58,7 @@ export class Voice {
   oscillators = Array.from({ length: 6 }, () => new Oscillator())
   filters = Array.from({ length: 4 }, () => new Filter())
   mod = new Modulators()
+  body = new Resonator()
   left = buffer()
   right = buffer()
   ringL = buffer()
@@ -64,9 +66,11 @@ export class Voice {
   active = false
   amp = 0
 
-  start(part, note, velocity, serial, arp) {
+  start(part, note, velocity, serial, arp, sourceKey) {
     this.part = part
     this.note = note
+    this.sourceKey = sourceKey
+    this.body.reset(velocity)
     this.arp = arp
     this.serial = serial
     this.active = true
@@ -85,6 +89,11 @@ export class Voice {
     const { patch, controls } = part
     const p = patch.p
     const dt = n / rate
+    if (patch.keyPressure) {
+      const index = sourceIndex.keyPressure
+      const pressure = mod.released < 0 ? part.pressure[this.sourceKey] : 0
+      mod.values[index] += (pressure - mod.values[index]) * (1 - Math.exp(-dt / 0.008))
+    }
     const a = mod.advance(patch, controls, dt)
     this.pitch += (this.note - this.pitch) * (p.glide ? 1 - Math.exp(-dt / (p.glide * 0.004)) : 1)
     this.bend += (controls.bend - this.bend) * (1 - Math.exp(-dt / 0.005))
@@ -109,6 +118,7 @@ export class Voice {
         }
       } else this.oscillators[i].add(osc, frequency, level, a, l, r, n, rate)
     }
+    if (p.body) this.body.add(p, base, rate, mod.age - dt, l, r, n)
     if (p.noise)
       for (let i = 0; i < n; i++) {
         const sample = mod.random() * p.noise * 0.005

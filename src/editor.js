@@ -183,6 +183,8 @@ export function editor(model) {
         for (const i of numbers(4)) section('Filter ' + i, 'cutoff res drive envamt keytrack', i, 'ftype')
         section('Filter envelope · 2', 'attack decay sustain release curve velocity', 2)
         section('Cutoff LFO · 1', 'lforate lfodepth lfophase lfodelay lfosmooth', 1, 'lfowave')
+        section('String body', 'body ringtime loss')
+        section('Excitation', 'strike hardness touch stiffness')
         break
       case 'Modulation':
         for (const i of numbers(8))

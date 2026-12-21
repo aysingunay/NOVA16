@@ -253,6 +253,7 @@ function buildKeyboard() {
     const black = [1, 3, 6, 8, 10].includes(note % 12)
     const key = el('div', 'key' + (black ? ' black' : ''))
     key.id = 'key' + note
+    key.title = 'Play near the front for a stronger attack. Drag up for key pressure.'
     if (black) key.style.left = (whites / count) * 100 + '%'
     else whites++
     if (note % 12 === 0) key.append(el('span', '', 'C' + (note / 12 - 1)))
@@ -261,7 +262,17 @@ function buildKeyboard() {
     key.onpointerdown = (e) => {
       e.preventDefault()
       key.setPointerCapture(e.pointerId)
-      press(e.pointerId, note)
+      const { top, height } = key.getBoundingClientRect()
+      const depth = Math.max(0, Math.min(1, (e.clientY - top) / height))
+      press(e.pointerId, note, 0.3 + depth * 0.7)
+      const v = voices.get(e.pointerId)
+      if (v) v.origin = e.clientY
+    }
+    key.onpointermove = (e) => {
+      const v = voices.get(e.pointerId)
+      if (!v || v.note !== note || v.origin == null) return
+      const value = Math.max(0, Math.min(1, (v.origin - e.clientY) / 64))
+      send({ type: 'keyPressure', index: v.index, key: note, value })
     }
     key.onpointerup = key.onpointercancel = key.onlostpointercapture = (e) => release(e.pointerId)
     root.append(key)
@@ -369,3 +380,8 @@ document.addEventListener('change', (e) => {
 const render = editor(model)
 refresh()
 buildKeyboard()
+
+// Share direct links to factory programs without changing the default startup patch.
+const requested = new URLSearchParams(location.search).get('program')
+const initial = factory.findIndex((patch) => patch.name.slice(0, 4) === requested)
+if (initial >= 0) program(0, initial)

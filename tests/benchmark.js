@@ -9,7 +9,9 @@ for (const [name, notes, parts, program] of [
   ['Sunrise Lead', 8, 1, 0],
   ['Prism', 16, 1, 19],
   ['Layered banks', 16, 16, null],
-  ['Unison stress', 32, 1, 4]
+  ['Unison stress', 32, 1, 4],
+  ['AG Solstice II', 8, 1, 24],
+  ['AG Felt', 16, 1, 27]
 ]) {
   const states = session()
   for (let i = 0; i < parts; i++) states[i] = part(i, program ?? i + 5)
@@ -18,7 +20,15 @@ for (const [name, notes, parts, program] of [
   for (let i = 0; i < notes; i++) engine.note(i % parts, 48 + i, 0.9)
   function render() {
     const start = performance.now()
-    for (let i = 0; i < rate / block; i++) engine.render(left, right)
+    for (let i = 0; i < rate / block; i++) {
+      // Re-strike each key so the benchmark includes the attack and upper modes.
+      if (program >= 24 && i % 20 === 0) {
+        const key = 48 + ((i / 20) % notes)
+        engine.note(0, key, 0)
+        engine.note(0, key, 0.9)
+      }
+      engine.render(left, right)
+    }
     return performance.now() - start
   }
   render()

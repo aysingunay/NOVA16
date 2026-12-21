@@ -14,7 +14,8 @@ export const sources = [
   'Mod Wheel',
   'Pressure',
   'Pitch Bend',
-  ...labels('Macro', 16)
+  ...labels('Macro', 16),
+  'Key Pressure'
 ]
 export const targets = [
   'Off',
@@ -39,6 +40,7 @@ export const sourceIndex = {
   keyTrack: sources.indexOf('Key Track'),
   wheel: sources.indexOf('Mod Wheel'),
   pressure: sources.indexOf('Pressure'),
+  keyPressure: sources.indexOf('Key Pressure'),
   bend: sources.indexOf('Pitch Bend'),
   macro: sources.indexOf('Macro 1')
 }
@@ -95,6 +97,13 @@ for (const i of numbers(2)) {
   dial('sub' + i, 'Level', 0)
   dial('subpitch' + i, 'Tune', -12 * i, -36, 0, 1, 'st')
 }
+dial('body', 'Level', 0)
+dial('ringtime', 'Decay', 2, 0.1, 12, 0.05, 's')
+dial('loss', 'Damping', 23)
+dial('strike', 'Position', 18, 2, 50, 1, '%')
+dial('stiffness', 'Stiffness', 14)
+dial('hardness', 'Hardness', 68)
+dial('touch', 'Sensitivity', 80)
 dial('noise', 'Noise', 0)
 dial('ring', 'Ring mod', 0)
 dial('volume', 'Volume', 65)
